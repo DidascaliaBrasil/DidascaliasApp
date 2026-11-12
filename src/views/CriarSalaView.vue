@@ -35,265 +35,725 @@
     <main class="main-content">
       <div v-if="isLoading" class="loading-state stagger-in">
         <div class="spinner"></div>
-        <p>A carregar o ambiente...</p>
+        <p>A carregar o configurador de salas...</p>
       </div>
 
-      <div v-else class="form-container-glass stagger-in-2">
-        <!-- Hero Header Glass -->
-        <div class="profile-hero-glass">
+      <div v-else class="form-container-cinema stagger-in-2">
+        <!-- Hero Header Glass Moderno -->
+        <div class="profile-hero-glass cinema-hero">
           <div class="profile-header-content">
             <div class="user-avatar-glass notranslate" translate="no">{{ initials }}</div>
             <div class="welcome-texts">
               <div class="badge-role-tag">
                 <span class="pulse-dot"></span>
-                <span>Configurador de Ambientes VR</span>
+                <span>Configurador Visual de Salas VR</span>
               </div>
               <h1 class="welcome-title">Criar Nova Sala de Aula VR</h1>
-              <p class="welcome-subtitle">Personalize a geometria da sala virtual, distribuição de mesas e defina o público-alvo.</p>
+              <p class="welcome-subtitle">
+                Organize a geometria, configure a turma de forma cumulativa e fixe as posições de alunos TEA e TDAH no mapa interativo.
+              </p>
             </div>
+          </div>
+
+          <!-- Ações Rápidas de Modelo no Header + Botão Modo Sombra -->
+          <div class="model-quick-actions">
+            <!-- Botão de Destaque: Modo Sombra / Mostrar Tudo -->
+            <button 
+              type="button" 
+              :class="['btn-quick-model', modoSombra ? 'btn-shadow-reveal' : 'btn-shadow-hide']"
+              @click="toggleModoSombra"
+              :title="modoSombra ? 'Abrir cortinas e mostrar tudo' : 'Fechar cortinas (Modo Sombra)'"
+            >
+              <span class="btn-icon">{{ modoSombra ? '👁️' : '🎭' }}</span>
+              <span>{{ modoSombra ? 'Mostrar tudo' : 'Fechar Cortinas' }}</span>
+            </button>
+
+            <button 
+              type="button" 
+              class="btn-quick-model btn-load-model"
+              @click="abrirModalCarregarModelo"
+              title="Carregar um modelo pré-configurado"
+            >
+              <span class="btn-icon">📂</span>
+              <span>Carregar Modelo</span>
+              <span v-if="modelosDisponiveis.length > 0" class="model-count-pill">{{ modelosDisponiveis.length }}</span>
+            </button>
+
+            <button 
+              type="button" 
+              class="btn-quick-model btn-save-model"
+              @click="abrirModalSalvarModelo"
+              title="Salvar esta configuração como modelo para a instituição"
+            >
+              <span class="btn-icon">💾</span>
+              <span>Salvar como Modelo</span>
+            </button>
           </div>
         </div>
 
-        <form @submit.prevent="salvarConfiguracao" class="glass-form-card">
+        <!-- FORMULÁRIO PRINCIPAL SPLIT (ESQUERDA: PARÂMETROS / DIREITA: MAPA DE CINEMA) -->
+        <form @submit.prevent="salvarConfiguracao" class="cinema-split-workspace">
           
-          <!-- Seção 1: Público-Alvo -->
-          <div class="form-step-section">
-            <div class="step-badge-row">
-              <span class="step-num">1</span>
-              <h3 class="step-title">Definir Público-Alvo da Sala</h3>
-            </div>
-
-            <!-- Radio Cards Interativos -->
-            <div class="target-type-selector">
-              <label :class="['target-card-option', { active: form.targetType === 'grupo' }]">
-                <input type="radio" v-model="form.targetType" value="grupo" class="hidden-radio" />
-                <div class="target-card-icon">👥</div>
-                <div class="target-card-info">
-                  <span class="target-card-title">Para uma Turma / Grupo</span>
-                  <span class="target-card-desc">Vincule a um grupo com múltiplos participantes</span>
-                </div>
-                <div class="target-check-mark" v-if="form.targetType === 'grupo'">✓</div>
-              </label>
-
-              <label :class="['target-card-option', { active: form.targetType === 'aluno' }]">
-                <input type="radio" v-model="form.targetType" value="aluno" class="hidden-radio" />
-                <div class="target-card-icon">👤</div>
-                <div class="target-card-info">
-                  <span class="target-card-title">Para um Aluno Individual</span>
-                  <span class="target-card-desc">Sessão dedicada para um único estudante</span>
-                </div>
-                <div class="target-check-mark" v-if="form.targetType === 'aluno'">✓</div>
-              </label>
-            </div>
-
-            <!-- Dropdown Grupo -->
-            <div v-if="form.targetType === 'grupo'" class="target-select-glass">
-              <label class="input-label-glass">
-                <span class="label-icon">📂</span>
-                Selecione o Grupo de Alunos
-              </label>
-              <select v-model="form.targetId" class="glass-input-field" required>
-                <option value="" disabled>Escolha um grupo disponível...</option>
-                <option v-for="grupo in gruposDisponiveis" :key="grupo.id" :value="grupo.id" class="notranslate" translate="no">
-                  {{ grupo.nome }} ({{ grupo.participantes ? grupo.participantes.length : 0 }} participantes)
-                </option>
-              </select>
-              <p v-if="gruposDisponiveis.length === 0" class="empty-error-hint">Nenhum grupo cadastrado por você. Crie um grupo primeiro.</p>
-            </div>
-
-            <!-- Dropdown Aluno -->
-            <div v-if="form.targetType === 'aluno'" class="target-select-glass">
-              <label class="input-label-glass">
-                <span class="label-icon">🎓</span>
-                Selecione o Aluno
-              </label>
-              <select v-model="form.targetId" class="glass-input-field" required>
-                <option value="" disabled>Escolha um aluno cadastrado...</option>
-                <option v-for="aluno in alunosDisponiveis" :key="aluno.id" :value="aluno.id" class="notranslate" translate="no">
-                  {{ aluno.nome }} ({{ aluno.email }})
-                </option>
-              </select>
-              <p v-if="alunosDisponiveis.length === 0" class="empty-error-hint">Nenhum aluno cadastrado na instituição.</p>
-            </div>
-          </div>
-
-          <div class="divider-glass"></div>
-
-          <!-- Seção 2: Parâmetros da Sala VR -->
-          <div class="form-step-section">
-            <div class="step-header-with-actions">
-              <div class="step-badge-row">
-                <span class="step-num">2</span>
-                <div class="step-title-group">
-                  <h3 class="step-title">Parâmetros do Cenário Virtual</h3>
-                  <p class="step-subtitle-desc">Configure a geometria ou carregue um modelo pronto da instituição</p>
+          <!-- ============================================== -->
+          <!-- COLUNA DA ESQUERDA: CONFIGURAÇÕES E PARÂMETROS -->
+          <!-- ============================================== -->
+          <div class="cinema-left-panel">
+            
+            <!-- PASSO 1: IDENTIFICAÇÃO E PÚBLICO -->
+            <div class="panel-section-card">
+              <div class="panel-section-header">
+                <span class="section-step-num">1</span>
+                <div>
+                  <h3 class="panel-section-title">Identificação & Público-Alvo</h3>
+                  <p class="panel-section-desc">Defina o nome da sala, código VR e vincule a turma ou aluno.</p>
                 </div>
               </div>
 
-              <!-- Ações Rápidas de Modelo -->
-              <div class="model-quick-actions">
-                <button 
-                  type="button" 
-                  class="btn-quick-model btn-load-model"
-                  @click="abrirModalCarregarModelo"
-                  title="Carregar um modelo pré-configurado"
-                >
-                  <span class="btn-icon">📂</span>
-                  <span>Carregar Modelo Pronto</span>
-                  <span v-if="modelosDisponiveis.length > 0" class="model-count-pill">{{ modelosDisponiveis.length }}</span>
-                </button>
-
-                <button 
-                  type="button" 
-                  class="btn-quick-model btn-save-model"
-                  @click="abrirModalSalvarModelo"
-                  title="Salvar esta configuração como modelo para a instituição"
-                >
-                  <span class="btn-icon">💾</span>
-                  <span>Salvar como Modelo</span>
-                </button>
-              </div>
-            </div>
-
-            <div class="input-group-glass full-width">
-              <label class="input-label-glass">
-                <span class="label-icon">🏷️</span>
-                Nome da Sala de Aula <span class="hint-text">(Identificação visual)</span>
-              </label>
-              <input 
-                type="text" 
-                v-model="form.roomName" 
-                class="glass-input-field" 
-                placeholder="Ex: Laboratório de Física e Robótica" 
-                required 
-              />
-            </div>
-
-            <!-- Seção de Streaming VR (Estratégia B: PIN de 4 Dígitos Fixo e Permanente) -->
-            <div class="vr-pin-config-card">
-              <div class="vr-pin-header">
-                <div class="pin-title-group">
-                  <span class="pin-strategy-badge">ESTRATÉGIA B</span>
-                  <h4 class="pin-section-title">PIN de Transmissão ao Vivo (Fixo)</h4>
-                </div>
-                <span class="pin-fixed-badge">🔒 Permanente</span>
-              </div>
-
-              <p class="pin-section-desc">
-                Código permanente de 4 dígitos gerado automaticamente para emparelhamento direto do óculos VR ao navegador (compatível com HIMU e servidor cyclops-dev.uab.cat).
-              </p>
-
-              <div class="pin-input-action-bar">
-                <div class="pin-display-wrapper static-wrapper">
-                  <span class="pin-label-tag">PIN VR</span>
-                  <span class="static-pin-number">{{ form.pinStreaming }}</span>
-                </div>
-                <span class="pin-note">✓ Fixo e exclusivo da sala (só deixa de existir caso a sala seja excluída).</span>
-              </div>
-            </div>
-
-
-            <div class="grid-form-fields">
+              <!-- Nome da Sala -->
               <div class="input-group-glass">
                 <label class="input-label-glass">
-                  <span class="label-icon">📐</span>
-                  Formato da Sala (Shape)
+                  <span class="label-icon">🏷️</span>
+                  Nome da Sala de Aula
                 </label>
-                <select v-model.number="form.shape" class="glass-input-field" required>
-                  <option value="0">0 - Retangular / Padrão</option>
-                  <option value="1">1 - Semicírculo</option>
-                  <option value="2">2 - Circular</option>
+                <input 
+                  type="text" 
+                  v-model="form.roomName" 
+                  class="glass-input-field" 
+                  placeholder="Ex: Sala de Inclusão - Grupo Alfa" 
+                  required 
+                />
+              </div>
+
+              <!-- PIN Streaming Fixo (Estratégia B) -->
+              <div class="pin-mini-card">
+                <div class="pin-mini-left">
+                  <span class="pin-tag-badge">PIN VR FIXO</span>
+                  <span class="pin-mini-num">{{ form.pinStreaming }}</span>
+                </div>
+                <span class="pin-mini-desc">Código permanente para pareamento do óculos VR.</span>
+              </div>
+
+              <!-- Seletor de Público: Grupo vs Aluno -->
+              <div class="target-type-selector mini">
+                <label :class="['target-card-option', { active: form.targetType === 'grupo' }]">
+                  <input type="radio" v-model="form.targetType" value="grupo" class="hidden-radio" />
+                  <div class="target-card-icon">👥</div>
+                  <div class="target-card-info">
+                    <span class="target-card-title">Turma / Grupo</span>
+                    <span class="target-card-desc">Múltiplos estudantes</span>
+                  </div>
+                </label>
+
+                <label :class="['target-card-option', { active: form.targetType === 'aluno' }]">
+                  <input type="radio" v-model="form.targetType" value="aluno" class="hidden-radio" />
+                  <div class="target-card-icon">👤</div>
+                  <div class="target-card-info">
+                    <span class="target-card-title">Aluno Individual</span>
+                    <span class="target-card-desc">Sessão dedicada</span>
+                  </div>
+                </label>
+              </div>
+
+              <!-- Select Grupo -->
+              <div v-if="form.targetType === 'grupo'" class="target-select-glass">
+                <label class="input-label-glass">
+                  <span class="label-icon">📂</span>
+                  Selecione o Grupo
+                </label>
+                <select v-model="form.targetId" class="glass-input-field" required>
+                  <option value="" disabled>Escolha um grupo disponível...</option>
+                  <option v-for="grupo in gruposDisponiveis" :key="grupo.id" :value="grupo.id" class="notranslate" translate="no">
+                    {{ grupo.nome }} ({{ grupo.participantes ? grupo.participantes.length : 0 }} participantes)
+                  </option>
                 </select>
+                <p v-if="gruposDisponiveis.length === 0" class="empty-error-hint">Nenhum grupo cadastrado por você.</p>
               </div>
 
-              <div class="input-group-glass">
+              <!-- Select Aluno -->
+              <div v-if="form.targetType === 'aluno'" class="target-select-glass">
                 <label class="input-label-glass">
-                  <span class="label-icon">👦</span>
-                  Meninos (numBoys)
+                  <span class="label-icon">🎓</span>
+                  Selecione o Aluno
                 </label>
-                <input type="number" v-model.number="form.numBoys" class="glass-input-field" min="0" required />
-              </div>
-
-              <div class="input-group-glass">
-                <label class="input-label-glass">
-                  <span class="label-icon">👧</span>
-                  Meninas (numGirls)
-                </label>
-                <input type="number" v-model.number="form.numGirls" class="glass-input-field" min="0" required />
-              </div>
-
-              <div class="input-group-glass">
-                <label class="input-label-glass">
-                  <span class="label-icon">🧩</span>
-                  Alunos TEA (numTEA)
-                </label>
-                <input type="number" v-model.number="form.numTEA" class="glass-input-field" min="0" required />
-              </div>
-
-              <div class="input-group-glass">
-                <label class="input-label-glass">
-                  <span class="label-icon">⚡</span>
-                  Alunos TDAH (numADHD)
-                </label>
-                <input type="number" v-model.number="form.numADHD" class="glass-input-field" min="0" required />
-              </div>
-
-              <div class="input-group-glass">
-                <label class="input-label-glass">
-                  <span class="label-icon">🪑</span>
-                  Mesas (numDesks)
-                </label>
-                <input type="number" v-model.number="form.numDesks" class="glass-input-field" min="0" required />
-              </div>
-
-              <div class="input-group-glass">
-                <label class="input-label-glass">
-                  <span class="label-icon">↔️</span>
-                  Fileiras (rows)
-                </label>
-                <input type="number" v-model.number="form.rows" class="glass-input-field" min="0" required />
-              </div>
-
-              <div class="input-group-glass">
-                <label class="input-label-glass">
-                  <span class="label-icon">↕️</span>
-                  Colunas (cols)
-                </label>
-                <input type="number" v-model.number="form.cols" class="glass-input-field" min="0" required />
-              </div>
-
-              <div class="input-group-glass">
-                <label class="input-label-glass">
-                  <span class="label-icon">⭕</span>
-                  Raio (radius)
-                </label>
-                <input type="number" step="0.1" v-model.number="form.radius" class="glass-input-field" min="0" required />
-              </div>
-
-              <div class="input-group-glass">
-                <label class="input-label-glass">
-                  <span class="label-icon">🏛️</span>
-                  Max. Mesas Semicírculo
-                </label>
-                <input type="number" v-model.number="form.maxDesksInSemiCircle" class="glass-input-field" min="0" required />
+                <select v-model="form.targetId" class="glass-input-field" required>
+                  <option value="" disabled>Escolha um aluno cadastrado...</option>
+                  <option v-for="aluno in alunosDisponiveis" :key="aluno.id" :value="aluno.id" class="notranslate" translate="no">
+                    {{ aluno.nome }} ({{ aluno.email }})
+                  </option>
+                </select>
+                <p v-if="alunosDisponiveis.length === 0" class="empty-error-hint">Nenhum aluno cadastrado na instituição.</p>
               </div>
             </div>
+
+            <!-- PASSO 2: FORMATO DA SALA (GEOMETRIA 3D) -->
+            <div class="panel-section-card">
+              <div class="panel-section-header">
+                <span class="section-step-num">2</span>
+                <div>
+                  <h3 class="panel-section-title">Formato da Sala (Geometria 3D)</h3>
+                  <p class="panel-section-desc">Escolha a disposição das carteiras na simulação.</p>
+                </div>
+              </div>
+
+              <!-- Cards de Seleção de Formato -->
+              <div class="shape-selector-grid">
+                <!-- Retangular -->
+                <button
+                  type="button"
+                  :class="['shape-select-card', { active: Number(form.shape) === 0 }]"
+                  @click="mudarFormatoSala(0)"
+                >
+                  <div class="shape-card-top">
+                    <span class="shape-icon">📐</span>
+                    <span class="shape-limit-badge">Máx. 25</span>
+                  </div>
+                  <strong class="shape-name">Retangular</strong>
+                  <span class="shape-sub">Fileiras convencionais em grade</span>
+                </button>
+
+                <!-- Semicírculo -->
+                <button
+                  type="button"
+                  :class="['shape-select-card', { active: Number(form.shape) === 1 }]"
+                  @click="mudarFormatoSala(1)"
+                >
+                  <div class="shape-card-top">
+                    <span class="shape-icon">🏛️</span>
+                    <span class="shape-limit-badge arc">Máx. 16</span>
+                  </div>
+                  <strong class="shape-name">Semicírculo</strong>
+                  <span class="shape-sub">Auditório com foco no quadro</span>
+                </button>
+
+                <!-- Circular -->
+                <button
+                  type="button"
+                  :class="['shape-select-card', { active: Number(form.shape) === 2 }]"
+                  @click="mudarFormatoSala(2)"
+                >
+                  <div class="shape-card-top">
+                    <span class="shape-icon">⭕</span>
+                    <span class="shape-limit-badge circle">Máx. 16</span>
+                  </div>
+                  <strong class="shape-name">Circular</strong>
+                  <span class="shape-sub">Roda de integração 360°</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- PASSO 3: COMPOSIÇÃO DA TURMA E MESAS (ADICIONAL) -->
+            <div class="panel-section-card">
+              <div class="panel-section-header">
+                <span class="section-step-num">3</span>
+                <div style="flex: 1;">
+                  <div class="capacity-header-row">
+                    <h3 class="panel-section-title">Composição da Turma</h3>
+                    <span v-if="!modoSombra" :class="['capacity-status-chip', { 'is-full': capacidadeRestante === 0 }]">
+                      {{ totalMesas }} / {{ limiteMaximo }} mesas
+                    </span>
+                    <span v-else class="capacity-status-chip shadow-curtain-pill">
+                      🎭 Oculto (Modo Sombra)
+                    </span>
+                  </div>
+                  <p class="panel-section-desc">Todos os contadores são adicionais e somam o total de carteiras.</p>
+                </div>
+              </div>
+
+              <!-- PARTE DE CIMA: BARRA DE CAPACIDADE (OCULTA NO MODO SOMBRA) -->
+              <div v-if="modoSombra" class="capacity-bar-shadow-cover">
+                <span class="shadow-cover-icon">🎭</span>
+                <span class="shadow-cover-text">Capacidade em tempo real oculta pelo Modo Sombra</span>
+              </div>
+              <div v-else class="capacity-bar-container">
+                <div class="capacity-bar-track">
+                  <div 
+                    class="capacity-bar-fill" 
+                    :style="{ width: `${Math.min(100, (totalMesas / limiteMaximo) * 100)}%` }"
+                    :class="{ 'bar-full': totalMesas >= limiteMaximo }"
+                  ></div>
+                </div>
+                <div class="capacity-legend-row">
+                  <span>{{ totalAlunos }} alunos na turma</span>
+                  <span>{{ form.extraDesks }} mesas vazias</span>
+                </div>
+              </div>
+
+              <!-- PARTE DO MEIO: STEPPERS (SEMPRE NORMAL E TOTALMENTE ACESSÍVEL) -->
+              <div class="steppers-grid">
+                
+                <!-- Meninos -->
+                <div class="stepper-card boys-theme">
+                  <div class="stepper-info">
+                    <span class="stepper-icon">👦</span>
+                    <div>
+                      <strong class="stepper-title">Meninos</strong>
+                      <span class="stepper-subtitle">Alunos típicos</span>
+                    </div>
+                  </div>
+                  <div class="stepper-controls">
+                    <button 
+                      type="button" 
+                      class="btn-stepper minus" 
+                      @click="decrementarContador('numBoys')"
+                      :disabled="form.numBoys <= 0"
+                    >-</button>
+                    <span class="stepper-value">{{ form.numBoys }}</span>
+                    <button 
+                      type="button" 
+                      class="btn-stepper plus" 
+                      @click="incrementarContador('numBoys')"
+                      :disabled="totalMesas >= limiteMaximo"
+                    >+</button>
+                  </div>
+                </div>
+
+                <!-- Meninas -->
+                <div class="stepper-card girls-theme">
+                  <div class="stepper-info">
+                    <span class="stepper-icon">👧</span>
+                    <div>
+                      <strong class="stepper-title">Meninas</strong>
+                      <span class="stepper-subtitle">Alunas típicas</span>
+                    </div>
+                  </div>
+                  <div class="stepper-controls">
+                    <button 
+                      type="button" 
+                      class="btn-stepper minus" 
+                      @click="decrementarContador('numGirls')"
+                      :disabled="form.numGirls <= 0"
+                    >-</button>
+                    <span class="stepper-value">{{ form.numGirls }}</span>
+                    <button 
+                      type="button" 
+                      class="btn-stepper plus" 
+                      @click="incrementarContador('numGirls')"
+                      :disabled="totalMesas >= limiteMaximo"
+                    >+</button>
+                  </div>
+                </div>
+
+                <!-- Alunos TDAH (Modificação de alunos da turma) -->
+                <div class="stepper-card tdah-theme">
+                  <div class="stepper-info">
+                    <span class="stepper-icon">⚡</span>
+                    <div>
+                      <strong class="stepper-title">Alunos TDAH</strong>
+                      <span class="stepper-subtitle">Modificação de alunos</span>
+                    </div>
+                  </div>
+                  <div class="stepper-controls">
+                    <button 
+                      type="button" 
+                      class="btn-stepper minus" 
+                      @click="decrementarContador('numADHD')"
+                      :disabled="form.numADHD <= 0"
+                    >-</button>
+                    <span class="stepper-value">{{ form.numADHD }}</span>
+                    <button 
+                      type="button" 
+                      class="btn-stepper plus" 
+                      @click="incrementarContador('numADHD')"
+                      :disabled="form.numADHD + form.numTEA >= totalAlunos || totalAlunos === 0"
+                      :title="form.numADHD + form.numTEA >= totalAlunos ? 'Todos os alunos já foram alocados para condições especiais' : 'Modificar um aluno para TDAH'"
+                    >+</button>
+                  </div>
+                </div>
+
+                <!-- Alunos TEA (Modificação de alunos da turma) -->
+                <div class="stepper-card tea-theme">
+                  <div class="stepper-info">
+                    <span class="stepper-icon">🧩</span>
+                    <div>
+                      <strong class="stepper-title">Alunos TEA</strong>
+                      <span class="stepper-subtitle">Modificação de alunos</span>
+                    </div>
+                  </div>
+                  <div class="stepper-controls">
+                    <button 
+                      type="button" 
+                      class="btn-stepper minus" 
+                      @click="decrementarContador('numTEA')"
+                      :disabled="form.numTEA <= 0"
+                    >-</button>
+                    <span class="stepper-value">{{ form.numTEA }}</span>
+                    <button 
+                      type="button" 
+                      class="btn-stepper plus" 
+                      @click="incrementarContador('numTEA')"
+                      :disabled="form.numADHD + form.numTEA >= totalAlunos || totalAlunos === 0"
+                      :title="form.numADHD + form.numTEA >= totalAlunos ? 'Todos os alunos já foram alocados para condições especiais' : 'Modificar um aluno para TEA'"
+                    >+</button>
+                  </div>
+                </div>
+
+                <!-- Mesas Vazias -->
+                <div class="stepper-card desk-theme">
+                  <div class="stepper-info">
+                    <span class="stepper-icon">🪑</span>
+                    <div>
+                      <strong class="stepper-title">Mesas Vazias</strong>
+                      <span class="stepper-subtitle">Carteiras desocupadas</span>
+                    </div>
+                  </div>
+                  <div class="stepper-controls">
+                    <button 
+                      type="button" 
+                      class="btn-stepper minus" 
+                      @click="decrementarContador('extraDesks')"
+                      :disabled="form.extraDesks <= 0"
+                    >-</button>
+                    <span class="stepper-value">{{ form.extraDesks }}</span>
+                    <button 
+                      type="button" 
+                      class="btn-stepper plus" 
+                      @click="incrementarContador('extraDesks')"
+                      :disabled="totalMesas >= limiteMaximo"
+                    >+</button>
+                  </div>
+                </div>
+
+              </div>
+
+              <!-- PARTE DE BAIXO: RESUMO DA COMPOSIÇÃO (OCULTO NO MODO SOMBRA) -->
+              <div v-if="modoSombra" class="composition-summary-shadow-cover">
+                <span class="shadow-cover-icon">🎭</span>
+                <span class="shadow-cover-text">Resumo cumulativo e total de carteiras protegidos pelo Modo Sombra</span>
+              </div>
+              <div v-else class="composition-summary-pill">
+                <span>💡 Configuração Atual: <strong>{{ totalAlunos }} Estudantes</strong> ({{ totalAlunosNormais }} típicos, {{ form.numADHD }} TDAH, {{ form.numTEA }} TEA) + <strong>{{ form.extraDesks }} Mesas Vazias</strong> = <strong>{{ totalMesas }} carteiras</strong> no ambiente virtual.</span>
+              </div>
+            </div>
+
           </div>
 
-          <!-- Rodapé do Formulário -->
-          <div class="form-actions-footer">
+          <!-- ============================================== -->
+          <!-- COLUNA DA DIREITA: MAPA DE CINEMA INTERATIVO   -->
+          <!-- ============================================== -->
+          <div class="cinema-right-panel">
+            
+            <div class="cinema-stage-card relative-overflow">
+              
+              <!-- 0. BARRA DE STATUS ABERTA (VISÍVEL QUANDO CORTINAS ABERTAS COM BOTÃO FECHAR) -->
+              <div v-if="!modoSombra" class="cinema-shadow-open-bar">
+                <div class="shadow-open-status">
+                  <span class="status-dot-active"></span>
+                  <span>Visualização Completa Revelada</span>
+                </div>
+                <button 
+                  type="button" 
+                  class="btn-rehide-curtains" 
+                  @click="fecharCortinas" 
+                  title="Fechar as cortinas e reativar o Modo Sombra"
+                >
+                  <span class="btn-icon">🎭</span>
+                  <span>Fechar Cortinas (Modo Sombra)</span>
+                </button>
+              </div>
+
+              <!-- 1. BARRA DE CONTROLE E LEGENDA INTERATIVA DO MAPA (EM CIMA DO QUADRO) -->
+              <div class="cinema-map-toolbar">
+                <div class="map-legend-items">
+                  <div class="legend-badge leg-normal">
+                    <span class="leg-dot blue"></span>
+                    <span>Normal ({{ totalAlunosNormais }})</span>
+                  </div>
+                  <div class="legend-badge leg-tdah">
+                    <span class="leg-dot orange"></span>
+                    <span>TDAH ({{ form.numADHD }})</span>
+                  </div>
+                  <div class="legend-badge leg-tea">
+                    <span class="legend-dot purple"></span>
+                    <span>TEA ({{ form.numTEA }})</span>
+                  </div>
+                  <div class="legend-badge leg-vazia">
+                    <span class="leg-dot gray"></span>
+                    <span>Vazia ({{ form.extraDesks }})</span>
+                  </div>
+                </div>
+
+                <!-- Ações Rápidas de Posicionamento + Botão Fechar Cortinas Rápido -->
+                <div class="map-quick-buttons">
+                  <button 
+                    type="button" 
+                    class="btn-map-action" 
+                    @click="posicionarEspeciaisNaFrente"
+                    title="Mover alunos TEA e TDAH para as carteiras mais próximas do quadro"
+                  >
+                    🎯 TEA/TDAH na Frente
+                  </button>
+                  <button 
+                    type="button" 
+                    class="btn-map-action" 
+                    @click="embaralharAssentos"
+                    title="Distribuir alunos aleatoriamente nas mesas"
+                  >
+                    🎲 Aleatório
+                  </button>
+                  <button 
+                    type="button" 
+                    class="btn-map-action" 
+                    @click="resetarOrdemPadrao"
+                    title="Reordenar assentos agrupados por tipo"
+                  >
+                    🔄 Padrão
+                  </button>
+                  <button 
+                    v-if="!modoSombra"
+                    type="button" 
+                    class="btn-map-action btn-close-curtains-quick" 
+                    @click="fecharCortinas"
+                    title="Fechar cortinas de cinema e reativar Modo Sombra"
+                  >
+                    🎭 Fechar Cortinas
+                  </button>
+                </div>
+              </div>
+
+              <!-- 2. Dica de Interação de Troca de Assento (Em cima do quadro) -->
+              <div class="map-instruction-banner">
+                <span class="info-icon">💡</span>
+                <span v-if="assentoOrigemSwap === null">
+                  Clique em qualquer cadeira e depois em outra para <strong>trocar as posições</strong> dos estudantes.
+                </span>
+                <span v-else class="swap-active-text">
+                  Cadeira <strong>#{{ assentoOrigemSwap + 1 }}</strong> selecionada! Clique no assento de destino para realizar a troca.
+                  <button type="button" class="btn-cancel-swap" @click="assentoOrigemSwap = null">Cancelar</button>
+                </span>
+              </div>
+
+              <!-- 3. CAMPO DA SALA DE AULA: QUADRO + ALUNOS NO MESMO CAMPO -->
+              <div class="cinema-viewport">
+                
+                <!-- QUADRO / LOUSA DA SALA (NO MESMO CAMPO QUE OS ALUNOS) -->
+                <div class="chalkboard-reference">
+                  <div class="chalkboard-frame">
+                    <div class="chalkboard-inner">
+                      <span class="chalk-icon">🎓</span>
+                      <span class="chalk-title">QUADRO / LOUSA (FRENTE DA SALA)</span>
+                      <span class="chalk-badge">REFERENCIAL</span>
+                    </div>
+                  </div>
+                  <div class="chalkboard-direction-indicator">
+                    <span class="arrow-down">▼</span>
+                    <span>Os alunos estão virados para a frente em direção ao quadro</span>
+                    <span class="arrow-down">▼</span>
+                  </div>
+                </div>
+                
+                <!-- Caso sem carteiras configuradas -->
+                <div v-if="totalMesas === 0" class="empty-cinema-state">
+                  <span class="empty-cinema-icon">🪑</span>
+                  <h4>Nenhuma carteira adicionada</h4>
+                  <p>Adicione estudantes ou mesas vazias no painel ao lado para gerar o mapa de assentos.</p>
+                </div>
+
+                <!-- 1. MODO RETANGULAR (SHAPE = 0) -->
+                <div 
+                  v-else-if="Number(form.shape) === 0" 
+                  class="cinema-grid-rectangular"
+                  :style="{ gridTemplateColumns: `repeat(${geometriaCalculada.cols}, 1fr)` }"
+                >
+                  <div 
+                    v-for="(tipo, index) in posicaoAlunos" 
+                    :key="`seat-rect-${index}`"
+                    :class="[
+                      'cinema-seat-card',
+                      getClasseTipoAssento(tipo),
+                      { 'is-selected-swap': assentoOrigemSwap === index }
+                    ]"
+                    @click="selecionarAssentoParaTroca(index)"
+                    :title="`Assento #${index + 1}: ${getLabelTipoAssento(tipo)} (Clique para trocar de lugar)`"
+                  >
+                    <div class="seat-top-badge">#{{ index + 1 }}</div>
+                    <div class="seat-chair-graphic">
+                      <span class="seat-type-icon">{{ getIconeTipoAssento(tipo) }}</span>
+                    </div>
+                    <span class="seat-type-label">{{ getLabelTipoAssento(tipo) }}</span>
+                  </div>
+                </div>
+
+                <!-- 2. MODO SEMICÍRCULO (SHAPE = 1) -->
+                <div 
+                  v-else-if="Number(form.shape) === 1" 
+                  class="cinema-semicircle-stage"
+                >
+                  <div class="semicircle-focal-point">
+                    <span class="focal-dot"></span>
+                    <span class="focal-label">Foco Frontal</span>
+                  </div>
+
+                  <div 
+                    v-for="(seat, index) in assentosSemicirculo" 
+                    :key="`seat-semi-${index}`"
+                    :class="[
+                      'cinema-seat-card circular-positioned',
+                      getClasseTipoAssento(seat.tipo),
+                      { 'is-selected-swap': assentoOrigemSwap === index }
+                    ]"
+                    :style="{
+                      left: `${seat.x}%`,
+                      top: `${seat.y}%`,
+                      transform: 'translate(-50%, -50%)'
+                    }"
+                    @click="selecionarAssentoParaTroca(index)"
+                    :title="`Assento #${index + 1}: ${getLabelTipoAssento(seat.tipo)}`"
+                  >
+                    <div class="seat-top-badge">#{{ index + 1 }}</div>
+                    <div class="seat-chair-graphic">
+                      <span class="seat-type-icon">{{ getIconeTipoAssento(seat.tipo) }}</span>
+                    </div>
+                    <span class="seat-type-label">{{ getLabelTipoAssento(seat.tipo) }}</span>
+                  </div>
+                </div>
+
+                <!-- 3. MODO CIRCULAR (SHAPE = 2) -->
+                <div 
+                  v-else-if="Number(form.shape) === 2" 
+                  class="cinema-circular-stage"
+                >
+                  <div class="circular-center-hub">
+                    <span class="hub-icon">⭕</span>
+                    <span class="hub-label">Centro da Sala 360°</span>
+                  </div>
+
+                  <div 
+                    v-for="(seat, index) in assentosCirculo" 
+                    :key="`seat-circ-${index}`"
+                    :class="[
+                      'cinema-seat-card circular-positioned',
+                      getClasseTipoAssento(seat.tipo),
+                      { 'is-selected-swap': assentoOrigemSwap === index }
+                    ]"
+                    :style="{
+                      left: `${seat.x}%`,
+                      top: `${seat.y}%`,
+                      transform: 'translate(-50%, -50%)'
+                    }"
+                    @click="selecionarAssentoParaTroca(index)"
+                    :title="`Assento #${index + 1}: ${getLabelTipoAssento(seat.tipo)}`"
+                  >
+                    <div class="seat-top-badge">#{{ index + 1 }}</div>
+                    <div class="seat-chair-graphic">
+                      <span class="seat-type-icon">{{ getIconeTipoAssento(seat.tipo) }}</span>
+                    </div>
+                    <span class="seat-type-label">{{ getLabelTipoAssento(seat.tipo) }}</span>
+                  </div>
+                </div>
+
+              </div>
+
+              <!-- 4. PAINEL DE TELEMETRIA CALCULADA AUTOMATICAMENTE (TRANSPARÊNCIA TOTAL) -->
+              <div class="cinema-telemetry-box">
+                <div class="telemetry-header">
+                  <span class="telemetry-badge">CÁLCULO AUTOMÁTICO</span>
+                  <span class="telemetry-title">Parâmetros Enviados à Unity</span>
+                </div>
+                
+                <div class="telemetry-grid">
+                  <div class="telemetry-item">
+                    <span class="tel-label">Formato:</span>
+                    <strong class="tel-val">{{ getShapeLabel(form.shape) }}</strong>
+                  </div>
+                  <div class="telemetry-item">
+                    <span class="tel-label">Total Mesas (numDesks):</span>
+                    <strong class="tel-val">{{ totalMesas }}</strong>
+                  </div>
+                  <div class="telemetry-item" v-if="Number(form.shape) === 0">
+                    <span class="tel-label">Fileiras x Colunas:</span>
+                    <strong class="tel-val">{{ geometriaCalculada.rows }} x {{ geometriaCalculada.cols }}</strong>
+                  </div>
+                  <div class="telemetry-item" v-if="Number(form.shape) === 1">
+                    <span class="tel-label">Max. Semicírculo:</span>
+                    <strong class="tel-val">{{ geometriaCalculada.maxDesksInSemiCircle }}</strong>
+                  </div>
+                  <div class="telemetry-item" v-if="Number(form.shape) >= 1">
+                    <span class="tel-label">Raio (radius):</span>
+                    <strong class="tel-val">{{ geometriaCalculada.radius }}m</strong>
+                  </div>
+                  <div class="telemetry-item full-span">
+                    <span class="tel-label">Vetor posicao_alunos ({{ posicaoAlunos.length }} posições):</span>
+                    <code class="tel-code notranslate" translate="no">[{{ posicaoAlunos.join(', ') }}]</code>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ======================================================== -->
+              <!-- CORTINAS TEATRAIS DE CINEMA COM ANIMAÇÃO DE ABERTURA     -->
+              <!-- ======================================================== -->
+              <div 
+                :class="['theatre-curtains-overlay', { 'curtains-opened': !modoSombra, 'curtains-closed': modoSombra }]"
+              >
+                <!-- Cortina Asa Esquerda -->
+                <div class="curtain-wing curtain-left">
+                  <div class="wing-pleats">
+                    <div v-for="p in 8" :key="`pleat-l-${p}`" class="theatre-pleat"></div>
+                  </div>
+                  <div class="wing-edge-fold"></div>
+                </div>
+
+                <!-- Cortina Asa Direita -->
+                <div class="curtain-wing curtain-right">
+                  <div class="wing-pleats">
+                    <div v-for="p in 8" :key="`pleat-r-${p}`" class="theatre-pleat"></div>
+                  </div>
+                  <div class="wing-edge-fold"></div>
+                </div>
+
+                <!-- Lambrequim / Bandô Superior do Palco -->
+                <div class="curtain-pelmet-top">
+                  <div class="pelmet-swag" v-for="s in 6" :key="`swag-${s}`"></div>
+                  <div class="pelmet-gold-trim"></div>
+                </div>
+
+                <!-- Caixa Central Flutuante com Botão Gigante de Revelação -->
+                <div class="curtain-center-box">
+                  <div class="curtain-badge-tag">
+                    <span class="pulse-spotlight-dot"></span>
+                    <span>MODO SOMBRA ATIVADO</span>
+                  </div>
+                  <span class="curtain-theatre-mask">🎭</span>
+                  <h3 class="curtain-hero-title">Cortina de Cinema Fechada</h3>
+                  <p class="curtain-hero-desc">
+                    O mapa de assentos, a disposição dos alunos (TEA, TDAH, típicos) e a telemetria estão ocultos para garantir a avaliação às cegas.
+                  </p>
+                  
+                  <!-- BOTÃO DESTACADO "MOSTRAR TUDO (ABRIR CORTINAS)" -->
+                  <button type="button" class="btn-curtain-reveal-big" @click="abrirCortinas">
+                    <span class="btn-reveal-shine"></span>
+                    <span class="btn-reveal-icon">👁️</span>
+                    <span class="btn-reveal-label">Mostrar tudo (Abrir Cortinas)</span>
+                  </button>
+                  <span class="curtain-footer-hint">Clique para abrir as cortinas e ver o mapa da turma</span>
+                </div>
+              </div>
+
+            </div>
+
+          </div>
+
+          <!-- ============================================== -->
+          <!-- BARRA INFERIOR DE FINALIZAÇÃO                  -->
+          <!-- ============================================== -->
+          <div class="cinema-bottom-bar">
             <router-link to="/home" class="btn-cancel-glass">Cancelar</router-link>
+            
             <button 
               type="button" 
               class="btn-save-template-glass" 
               @click="abrirModalSalvarModelo"
               :disabled="isSaving || isSavingModel"
-              title="Salvar a geometria atual como modelo compartilhado para a instituição"
+              title="Salvar esta sala como modelo compartilhado para a instituição"
             >
               <span class="btn-icon">💾</span>
               <span>Salvar Modelo</span>
             </button>
-            <button type="submit" class="btn-submit-glass" :disabled="isSaving || !isFormValid">
+
+            <button 
+              type="submit" 
+              class="btn-submit-glass" 
+              :disabled="isSaving || !isFormValid"
+            >
               <span v-if="isSaving" class="spinner-btn"></span>
               <span>{{ isSaving ? 'Criando Sala VR...' : 'Criar e Salvar Sala VR' }}</span>
             </button>
@@ -369,16 +829,13 @@
                       Nome da sala: <em>{{ modelo.roomName }}</em>
                     </p>
 
-                    <!-- Tags com detalhes dos parâmetros -->
                     <div class="model-params-tags">
                       <span class="param-tag">🪑 <strong>{{ modelo.numDesks || 0 }}</strong> mesas</span>
                       <span class="param-tag">👦 <strong>{{ modelo.numBoys || 0 }}</strong> meninos</span>
                       <span class="param-tag">👧 <strong>{{ modelo.numGirls || 0 }}</strong> meninas</span>
                       <span v-if="modelo.numTEA" class="param-tag param-tea">🧩 <strong>{{ modelo.numTEA }}</strong> TEA</span>
                       <span v-if="modelo.numADHD" class="param-tag param-adhd">⚡ <strong>{{ modelo.numADHD }}</strong> TDAH</span>
-                      <span v-if="Number(modelo.shape) === 0" class="param-tag">↔️ {{ modelo.rows || 0 }}x{{ modelo.cols || 0 }}</span>
-                      <span v-if="Number(modelo.shape) === 1" class="param-tag">🏛️ Max: {{ modelo.maxDesksInSemiCircle || 0 }}</span>
-                      <span v-if="modelo.radius" class="param-tag">⭕ Raio: {{ modelo.radius }}m</span>
+                      <span v-if="modelo.extraDesks" class="param-tag">🪑 <strong>{{ modelo.extraDesks }}</strong> vazias</span>
                     </div>
 
                     <div class="model-card-footer">
@@ -416,16 +873,13 @@
                     <h4 class="model-name">{{ modelo.nomeModelo }}</h4>
                     <p class="model-desc-preset">{{ modelo.descricao }}</p>
 
-                    <!-- Tags com detalhes dos parâmetros -->
                     <div class="model-params-tags">
                       <span class="param-tag">🪑 <strong>{{ modelo.numDesks }}</strong> mesas</span>
                       <span class="param-tag">👦 <strong>{{ modelo.numBoys }}</strong> meninos</span>
                       <span class="param-tag">👧 <strong>{{ modelo.numGirls }}</strong> meninas</span>
                       <span v-if="modelo.numTEA" class="param-tag param-tea">🧩 <strong>{{ modelo.numTEA }}</strong> TEA</span>
                       <span v-if="modelo.numADHD" class="param-tag param-adhd">⚡ <strong>{{ modelo.numADHD }}</strong> TDAH</span>
-                      <span v-if="Number(modelo.shape) === 0" class="param-tag">↔️ {{ modelo.rows }}x{{ modelo.cols }}</span>
-                      <span v-if="Number(modelo.shape) === 1" class="param-tag">🏛️ Max: {{ modelo.maxDesksInSemiCircle }}</span>
-                      <span v-if="modelo.radius" class="param-tag">⭕ Raio: {{ modelo.radius }}m</span>
+                      <span v-if="modelo.extraDesks" class="param-tag">🪑 <strong>{{ modelo.extraDesks }}</strong> vazias</span>
                     </div>
 
                     <div class="model-card-footer">
@@ -455,13 +909,12 @@
               <div class="modal-title-wrapper">
                 <span class="modal-tag">COMPARTILHAR COM A INSTITUIÇÃO</span>
                 <h2 class="modal-title">Salvar Sala Modelo</h2>
-                <p class="modal-subtitle">Qualquer outro facilitador da instituição poderá usar este modelo pronto.</p>
+                <p class="modal-subtitle">Qualquer outro facilitador da instituição poderá usar este modelo pronto com as posições fixadas.</p>
               </div>
               <button type="button" class="close-btn" @click="fecharModalSalvar">&times;</button>
             </div>
 
             <div class="modal-body">
-              <!-- Alerta de Erro INTERNO no Menu Suspenso de Salvação -->
               <div v-if="modalSalvarErro" class="modal-alert-box error">
                 <div class="modal-alert-icon-wrap">⚠️</div>
                 <div class="modal-alert-content">
@@ -480,7 +933,7 @@
                   type="text" 
                   v-model="nomeNovoModelo" 
                   class="glass-input-field" 
-                  placeholder="Ex: Laboratório Padrão - 20 Lugares"
+                  placeholder="Ex: Laboratório Inclusivo - 16 Lugares"
                   required
                   @input="modalSalvarErro = ''"
                   @keydown.enter.prevent="salvarModeloConfirmado"
@@ -497,28 +950,32 @@
                     <span class="item-value">{{ getShapeLabel(form.shape) }}</span>
                   </div>
                   <div class="preview-item">
-                    <span class="item-label">Mesas:</span>
-                    <span class="item-value">{{ form.numDesks }}</span>
+                    <span class="item-label">Total de Mesas:</span>
+                    <span class="item-value">{{ totalMesas }} carteiras</span>
                   </div>
                   <div class="preview-item">
                     <span class="item-label">Meninos / Meninas:</span>
                     <span class="item-value">{{ form.numBoys }} / {{ form.numGirls }}</span>
                   </div>
                   <div class="preview-item">
-                    <span class="item-label">TEA / TDAH:</span>
-                    <span class="item-value">{{ form.numTEA || 0 }} TEA / {{ form.numADHD || 0 }} TDAH</span>
+                    <span class="item-label">TEA / TDAH / Vazias:</span>
+                    <span class="item-value">{{ form.numTEA }} TEA / {{ form.numADHD }} TDAH / {{ form.extraDesks }} Vazias</span>
                   </div>
                   <div class="preview-item" v-if="Number(form.shape) === 0">
                     <span class="item-label">Fileiras x Colunas:</span>
-                    <span class="item-value">{{ form.rows }} x {{ form.cols }}</span>
+                    <span class="item-value">{{ geometriaCalculada.rows }} x {{ geometriaCalculada.cols }}</span>
                   </div>
                   <div class="preview-item" v-if="Number(form.shape) === 1">
                     <span class="item-label">Max. Semicírculo:</span>
-                    <span class="item-value">{{ form.maxDesksInSemiCircle }}</span>
+                    <span class="item-value">{{ geometriaCalculada.maxDesksInSemiCircle }}</span>
                   </div>
-                  <div class="preview-item">
+                  <div class="preview-item" v-if="Number(form.shape) >= 1">
                     <span class="item-label">Raio:</span>
-                    <span class="item-value">{{ form.radius }}m</span>
+                    <span class="item-value">{{ geometriaCalculada.radius }}m</span>
+                  </div>
+                  <div class="preview-item full-span">
+                    <span class="item-label">Mapa de Assentos (posicao_alunos):</span>
+                    <span class="item-value font-mono">[{{ posicaoAlunos.join(', ') }}]</span>
                   </div>
                 </div>
               </div>
@@ -568,11 +1025,12 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed, reactive } from 'vue'
+import { ref, onMounted, computed, reactive, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { database } from '../firebase'
 import { ref as dbRef, get, push, set, query, orderByChild, equalTo, remove } from 'firebase/database'
 import { useAuthStore } from '../stores/auth'
+import { calcularGeometriaSala } from '../utils/salaUtils'
 
 import MenuLateral from '../components/generic/MenuLateral.vue' 
 
@@ -622,77 +1080,95 @@ const fecharToast = () => {
   if (toastTimeout) clearTimeout(toastTimeout)
 }
 
-// Modelos Padrão / Sugeridos do Sistema
-const modelosPadrao = [
-  {
-    id: 'padrao_retangular',
-    nomeModelo: 'Sala Tradicional (Fileiras)',
-    descricao: 'Disposição convencional retangular com fileiras organizadas, ideal para aulas expositivas.',
-    roomName: 'Sala de Aula Tradicional',
-    shape: 0,
-    numBoys: 10,
-    numGirls: 10,
-    numDesks: 20,
-    numTEA: 1,
-    numADHD: 1,
-    rows: 4,
-    cols: 5,
-    radius: 10,
-    maxDesksInSemiCircle: 0
-  },
-  {
-    id: 'padrao_semicirculo',
-    nomeModelo: 'Auditório / Anfiteatro',
-    descricao: 'Disposição em semicírculo com foco frontal, ideal para apresentações e debates dinâmicos.',
-    roomName: 'Auditório em Semicírculo',
-    shape: 1,
-    numBoys: 12,
-    numGirls: 12,
-    numDesks: 24,
-    numTEA: 2,
-    numADHD: 1,
-    rows: 3,
-    cols: 8,
-    radius: 12,
-    maxDesksInSemiCircle: 12
-  },
-  {
-    id: 'padrao_circular',
-    nomeModelo: 'Roda de Conversa (Circular)',
-    descricao: 'Disposição em círculo 360°, promovendo integração horizontal de todos os participantes.',
-    roomName: 'Círculo de Discussão',
-    shape: 2,
-    numBoys: 8,
-    numGirls: 8,
-    numDesks: 16,
-    numTEA: 1,
-    numADHD: 2,
-    rows: 1,
-    cols: 16,
-    radius: 8,
-    maxDesksInSemiCircle: 0
-  }
-]
-
 const gerarPinStreaming = () => {
   return Math.floor(1000 + Math.random() * 9000).toString()
 }
 
+// ==========================================
+// MODO SOMBRA (CORTINAS DE CINEMA / SALA ÀS CEGAS)
+// ==========================================
+// Sempre inicia fechada por padrão
+const modoSombra = ref(true)
+
+const abrirCortinas = () => {
+  modoSombra.value = false
+  exibirAlerta('info', 'Cortinas abertas! Visualização completa da turma revelada.', 'Modo Sombra Desativado')
+}
+
+const fecharCortinas = () => {
+  modoSombra.value = true
+  exibirAlerta('info', 'Modo Sombra ativado! As informações da turma foram ocultadas.', 'Cortinas Fechadas')
+}
+
+const toggleModoSombra = () => {
+  if (modoSombra.value) {
+    abrirCortinas()
+  } else {
+    fecharCortinas()
+  }
+}
+
+// ==========================================
+// FORMULÁRIO COM LÓGICA CUMULATIVA
+// ==========================================
 const form = reactive({
   targetType: 'grupo',
   targetId: '',
   roomName: '',
   pinStreaming: '',
-  numBoys: 0,
-  numGirls: 0,
-  numDesks: 0,
-  numTEA: 0,
-  numADHD: 0,
-  shape: 0,
-  rows: 0,
-  cols: 0,
-  radius: 10.0,
-  maxDesksInSemiCircle: 0
+  shape: 0, // 0: Retangular, 1: Semicírculo, 2: Circular
+  numBoys: 5,
+  numGirls: 5,
+  numTEA: 1,
+  numADHD: 1,
+  extraDesks: 1 // Mesas vazias adicionais
+})
+
+// Constantes de codificação do array posicao_alunos
+// 0 = Vazia, 1 = Aluno Normal (Menino/Menina), 2 = TDAH, 3 = TEA
+const COD_VAZIA = 0
+const COD_NORMAL = 1
+const COD_TDAH = 2
+const COD_TEA = 3
+
+// Array de posições de alunos (tamanho = totalMesas)
+const posicaoAlunos = ref([])
+
+// Estado para interação de troca de assentos (Swap)
+const assentoOrigemSwap = ref(null)
+
+// ==========================================
+// COMPUTADOS DE CAPACIDADE E GEOMETRIA
+// ==========================================
+// O total de alunos é a soma de Meninos + Meninas.
+// Alunos com TEA e TDAH são modificações (subconjuntos) desse total de alunos.
+const totalAlunos = computed(() => {
+  return Number(form.numBoys || 0) + Number(form.numGirls || 0)
+})
+
+const totalAlunosEspeciais = computed(() => {
+  return Number(form.numTEA || 0) + Number(form.numADHD || 0)
+})
+
+const totalAlunosNormais = computed(() => {
+  return Math.max(0, totalAlunos.value - totalAlunosEspeciais.value)
+})
+
+const totalMesas = computed(() => {
+  return totalAlunos.value + Number(form.extraDesks || 0)
+})
+
+const limiteMaximo = computed(() => {
+  // 25 para retangular, 16 para semicírculo e circular
+  return Number(form.shape) === 0 ? 25 : 16
+})
+
+const capacidadeRestante = computed(() => {
+  return Math.max(0, limiteMaximo.value - totalMesas.value)
+})
+
+const geometriaCalculada = computed(() => {
+  return calcularGeometriaSala(form.shape, totalMesas.value)
 })
 
 const initials = computed(() => {
@@ -707,15 +1183,463 @@ const initials = computed(() => {
 const isFormValid = computed(() => {
   if (!form.targetId) return false
   if (!form.roomName.trim()) return false
+  if (totalMesas.value <= 0) return false
+  if (totalMesas.value > limiteMaximo.value) return false
   return true
 })
 
 const getShapeLabel = (s) => {
   const val = Number(s)
-  if (val === 1) return '1 - Semicírculo'
-  if (val === 2) return '2 - Circular'
-  return '0 - Retangular'
+  if (val === 1) return 'Semicírculo'
+  if (val === 2) return 'Circular'
+  return 'Retangular'
 }
+
+// Helpers visuais de tipo de assento
+const getLabelTipoAssento = (tipo) => {
+  if (tipo === COD_TEA) return 'TEA'
+  if (tipo === COD_TDAH) return 'TDAH'
+  if (tipo === COD_NORMAL) return 'Normal'
+  return 'Vazia'
+}
+
+const getIconeTipoAssento = (tipo) => {
+  if (tipo === COD_TEA) return '🧩'
+  if (tipo === COD_TDAH) return '⚡'
+  if (tipo === COD_NORMAL) return '👤'
+  return '🪑'
+}
+
+const getClasseTipoAssento = (tipo) => {
+  if (tipo === COD_TEA) return 'seat-tea'
+  if (tipo === COD_TDAH) return 'seat-tdah'
+  if (tipo === COD_NORMAL) return 'seat-normal'
+  return 'seat-vazia'
+}
+
+// ==========================================
+// COORDENADAS MATEMÁTICAS PARA SEMICÍRCULO E CÍRCULO
+// ==========================================
+const assentosSemicirculo = computed(() => {
+  const total = posicaoAlunos.value.length
+  if (total === 0) return []
+
+  const resultado = []
+  
+  if (total <= 8) {
+    // 1 Arco único suave de auditório virado para o quadro
+    const cx = 50
+    const cy = 14
+    const rx = 36 // Raio horizontal suave
+    const ry = 48 // Raio vertical proporcional
+
+    for (let i = 0; i < total; i++) {
+      const t = total === 1 ? 0.5 : i / (total - 1)
+      const angleDeg = 150 - t * 120 // de 150° (esquerda) a 30° (direita)
+      const rad = (angleDeg * Math.PI) / 180
+      const x = cx + rx * Math.cos(rad)
+      const y = cy + ry * Math.sin(rad)
+
+      resultado.push({
+        x: Number(x.toFixed(2)),
+        y: Number(y.toFixed(2)),
+        rotacao: 0, // Mantém na horizontal para leitura impecável e sem colisões
+        tipo: posicaoAlunos.value[i]
+      })
+    }
+  } else {
+    // 2 Arcos concêntricos bem espaçados
+    const metadeFrente = Math.ceil(total / 2)
+    const metadeFundo = total - metadeFrente
+
+    const cx = 50
+    const cy = 12
+
+    // Arco 1 (Fileira da frente)
+    const rx1 = 28
+    const ry1 = 34
+    for (let i = 0; i < metadeFrente; i++) {
+      const t = metadeFrente === 1 ? 0.5 : i / (metadeFrente - 1)
+      const angleDeg = 145 - t * 110 // de 145° a 35°
+      const rad = (angleDeg * Math.PI) / 180
+      const x = cx + rx1 * Math.cos(rad)
+      const y = cy + ry1 * Math.sin(rad)
+
+      resultado.push({
+        x: Number(x.toFixed(2)),
+        y: Number(y.toFixed(2)),
+        rotacao: 0,
+        tipo: posicaoAlunos.value[i]
+      })
+    }
+
+    // Arco 2 (Fileira do fundo - raio maior e abertura mais ampla)
+    const rx2 = 42
+    const ry2 = 62
+    for (let i = 0; i < metadeFundo; i++) {
+      const t = metadeFundo === 1 ? 0.5 : i / (metadeFundo - 1)
+      const angleDeg = 152 - t * 124 // de 152° a 28°
+      const rad = (angleDeg * Math.PI) / 180
+      const x = cx + rx2 * Math.cos(rad)
+      const y = cy + ry2 * Math.sin(rad)
+
+      resultado.push({
+        x: Number(x.toFixed(2)),
+        y: Number(y.toFixed(2)),
+        rotacao: 0,
+        tipo: posicaoAlunos.value[metadeFrente + i]
+      })
+    }
+  }
+
+  return resultado
+})
+
+const assentosCirculo = computed(() => {
+  const total = posicaoAlunos.value.length
+  if (total === 0) return []
+
+  const resultado = []
+  const cx = 50
+  const cy = 54
+  const rx = 34
+  const ry = 34
+
+  for (let i = 0; i < total; i++) {
+    // Começa no topo (-90 graus) e gira em sentido horário
+    const angleDeg = -90 + (i / total) * 360
+    const rad = (angleDeg * Math.PI) / 180
+    const x = cx + rx * Math.cos(rad)
+    const y = cy + ry * Math.sin(rad)
+
+    resultado.push({
+      x: Number(x.toFixed(2)),
+      y: Number(y.toFixed(2)),
+      rotacao: 0, // Mantém na horizontal para leitura impecável de todas as cadeiras
+      tipo: posicaoAlunos.value[i]
+    })
+  }
+
+  return resultado
+})
+
+// ==========================================
+// RECONCILIAÇÃO INTELIGENTE DO VETOR posicao_alunos
+// ==========================================
+// Garante que o total de alunos com TEA + TDAH nunca exceda o total de estudantes da turma (Meninos + Meninas)
+const ajustarEspeciaisAoTotalAlunos = () => {
+  const maxPermitido = totalAlunos.value
+  let somaEspeciais = Number(form.numTEA || 0) + Number(form.numADHD || 0)
+  
+  if (somaEspeciais > maxPermitido) {
+    let excesso = somaEspeciais - maxPermitido
+    // Reduz primeiro de TDAH se houver, depois TEA
+    if (form.numADHD > 0) {
+      const cortar = Math.min(form.numADHD, excesso)
+      form.numADHD -= cortar
+      excesso -= cortar
+    }
+    if (excesso > 0 && form.numTEA > 0) {
+      const cortar = Math.min(form.numTEA, excesso)
+      form.numTEA -= cortar
+      excesso -= cortar
+    }
+  }
+}
+
+const sincronizarPosicoesAlunos = () => {
+  ajustarEspeciaisAoTotalAlunos()
+
+  const targetTEA = Number(form.numTEA || 0)
+  const targetTDAH = Number(form.numADHD || 0)
+  const totAlunos = Number(form.numBoys || 0) + Number(form.numGirls || 0)
+  const targetNormais = Math.max(0, totAlunos - targetTEA - targetTDAH)
+  const targetVazias = Number(form.extraDesks || 0)
+  const totalNecessario = totAlunos + targetVazias
+
+  let listaAtual = [...posicaoAlunos.value]
+
+  // Ajusta o tamanho da lista caso tenha mudado
+  if (listaAtual.length > totalNecessario) {
+    listaAtual = listaAtual.slice(0, totalNecessario)
+  } else {
+    while (listaAtual.length < totalNecessario) {
+      listaAtual.push(COD_VAZIA)
+    }
+  }
+
+  // Contagem atual
+  let countTEA = listaAtual.filter(t => t === COD_TEA).length
+  let countTDAH = listaAtual.filter(t => t === COD_TDAH).length
+  let countNormais = listaAtual.filter(t => t === COD_NORMAL).length
+  let countVazias = listaAtual.filter(t => t === COD_VAZIA).length
+
+  // Ajusta TEA
+  while (countTEA < targetTEA) {
+    // Procura vaga livre (primeiro em vazias, depois normais, depois tdah)
+    const idx = listaAtual.findIndex(t => t === COD_VAZIA || t === COD_NORMAL)
+    if (idx !== -1) {
+      if (listaAtual[idx] === COD_VAZIA) countVazias--
+      else countNormais--
+      listaAtual[idx] = COD_TEA
+      countTEA++
+    } else {
+      break
+    }
+  }
+  while (countTEA > targetTEA) {
+    const idx = listaAtual.lastIndexOf(COD_TEA)
+    if (idx !== -1) {
+      listaAtual[idx] = COD_NORMAL
+      countTEA--
+      countNormais++
+    } else {
+      break
+    }
+  }
+
+  // Ajusta TDAH
+  while (countTDAH < targetTDAH) {
+    const idx = listaAtual.findIndex(t => t === COD_VAZIA || t === COD_NORMAL)
+    if (idx !== -1) {
+      if (listaAtual[idx] === COD_VAZIA) countVazias--
+      else countNormais--
+      listaAtual[idx] = COD_TDAH
+      countTDAH++
+    } else {
+      break
+    }
+  }
+  while (countTDAH > targetTDAH) {
+    const idx = listaAtual.lastIndexOf(COD_TDAH)
+    if (idx !== -1) {
+      listaAtual[idx] = COD_NORMAL
+      countTDAH--
+      countNormais++
+    } else {
+      break
+    }
+  }
+
+  // Ajusta Normais e Vazias
+  while (countNormais < targetNormais) {
+    const idx = listaAtual.findIndex(t => t === COD_VAZIA)
+    if (idx !== -1) {
+      listaAtual[idx] = COD_NORMAL
+      countVazias--
+      countNormais++
+    } else {
+      break
+    }
+  }
+  while (countNormais > targetNormais) {
+    const idx = listaAtual.lastIndexOf(COD_NORMAL)
+    if (idx !== -1) {
+      listaAtual[idx] = COD_VAZIA
+      countNormais--
+      countVazias++
+    } else {
+      break
+    }
+  }
+
+  posicaoAlunos.value = listaAtual
+}
+
+// Watchers nos contadores para sincronizar o vetor automaticamente
+watch(
+  [() => form.numBoys, () => form.numGirls, () => form.numTEA, () => form.numADHD, () => form.extraDesks],
+  () => {
+    sincronizarPosicoesAlunos()
+  },
+  { immediate: true }
+)
+
+// ==========================================
+// INTERAÇÃO DO MAPA DE CINEMA (SWAP E AÇÕES)
+// ==========================================
+const selecionarAssentoParaTroca = (index) => {
+  if (assentoOrigemSwap.value === null) {
+    // Primeiro clique: seleciona assento origem
+    assentoOrigemSwap.value = index
+  } else if (assentoOrigemSwap.value === index) {
+    // Clicou no mesmo assento: desseleciona
+    assentoOrigemSwap.value = null
+  } else {
+    // Segundo clique: realiza o SWAP (troca de lugares)
+    const origem = assentoOrigemSwap.value
+    const destino = index
+
+    const novaLista = [...posicaoAlunos.value]
+    const temp = novaLista[origem]
+    novaLista[origem] = novaLista[destino]
+    novaLista[destino] = temp
+
+    posicaoAlunos.value = novaLista
+    assentoOrigemSwap.value = null
+
+    exibirAlerta('info', `Cadeira #${origem + 1} trocada com a Cadeira #${destino + 1}!`, 'Posição Atualizada')
+  }
+}
+
+// Ações rápidas de posicionamento
+const posicionarEspeciaisNaFrente = () => {
+  // Coleta todos os assentos
+  const total = posicaoAlunos.value.length
+  if (total === 0) return
+
+  const teas = posicaoAlunos.value.filter(t => t === COD_TEA)
+  const tdahs = posicaoAlunos.value.filter(t => t === COD_TDAH)
+  const normais = posicaoAlunos.value.filter(t => t === COD_NORMAL)
+  const vazias = posicaoAlunos.value.filter(t => t === COD_VAZIA)
+
+  // Coloca primeiro TEA, depois TDAH, depois Normais e depois Vazias
+  posicaoAlunos.value = [...teas, ...tdahs, ...normais, ...vazias]
+  assentoOrigemSwap.value = null
+  exibirAlerta('success', 'Estudantes com TEA e TDAH posicionados nas primeiras carteiras próximas ao quadro!', 'Alunos na Frente')
+}
+
+const embaralharAssentos = () => {
+  const lista = [...posicaoAlunos.value]
+  for (let i = lista.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[lista[i], lista[j]] = [lista[j], lista[i]]
+  }
+  posicaoAlunos.value = lista
+  assentoOrigemSwap.value = null
+  exibirAlerta('info', 'Assentos distribuídos aleatoriamente pela sala.', 'Mapa Embaralhado')
+}
+
+const resetarOrdemPadrao = () => {
+  const teas = posicaoAlunos.value.filter(t => t === COD_TEA)
+  const tdahs = posicaoAlunos.value.filter(t => t === COD_TDAH)
+  const normais = posicaoAlunos.value.filter(t => t === COD_NORMAL)
+  const vazias = posicaoAlunos.value.filter(t => t === COD_VAZIA)
+
+  // Ordem padrão: Normais, depois TDAH, TEA e Vazias no fundo
+  posicaoAlunos.value = [...normais, ...tdahs, ...teas, ...vazias]
+  assentoOrigemSwap.value = null
+  exibirAlerta('info', 'Assentos reordenados por ordem padrão.', 'Ordem Restaurada')
+}
+
+// ==========================================
+// CONTROLES DE STEPPERS (+ / -)
+// ==========================================
+const incrementarContador = (campo) => {
+  // Alunos TEA e TDAH são modificações de alunos normais existentes
+  if (campo === 'numADHD' || campo === 'numTEA') {
+    if (totalAlunos.value === 0) {
+      exibirAlerta('error', 'Adicione primeiro meninos ou meninas para poder modificar alunos para TEA/TDAH.', 'Nenhum Aluno')
+      return
+    }
+    if (Number(form.numADHD || 0) + Number(form.numTEA || 0) >= totalAlunos.value) {
+      exibirAlerta('error', `O número de alunos TEA + TDAH não pode ultrapassar o total de estudantes (${totalAlunos.value}).`, 'Limite de Alunos')
+      return
+    }
+    form[campo] = Number(form[campo] || 0) + 1
+    return
+  }
+
+  // Para Meninos, Meninas e Mesas Vazias: adiciona carteiras
+  if (totalMesas.value >= limiteMaximo.value) {
+    exibirAlerta('error', `Limite máximo de ${limiteMaximo.value} mesas atingido para este formato.`, 'Limite Atingido')
+    return
+  }
+  form[campo] = Number(form[campo] || 0) + 1
+}
+
+const decrementarContador = (campo) => {
+  if (Number(form[campo] || 0) <= 0) return
+  form[campo] = Number(form[campo] || 0) - 1
+
+  // Se reduziu meninos ou meninas, garante que TEA + TDAH não ultrapassem o novo total de alunos
+  if (campo === 'numBoys' || campo === 'numGirls') {
+    ajustarEspeciaisAoTotalAlunos()
+  }
+}
+
+// Ao trocar formato, ajusta se exceder o limite de 16
+const mudarFormatoSala = (novoShape) => {
+  const s = Number(novoShape)
+  form.shape = s
+  assentoOrigemSwap.value = null
+
+  const limite = s === 0 ? 25 : 16
+  if (totalMesas.value > limite) {
+    let excesso = totalMesas.value - limite
+    
+    // Reduz primeiro de mesas vazias
+    if (form.extraDesks > 0) {
+      const cortar = Math.min(form.extraDesks, excesso)
+      form.extraDesks -= cortar
+      excesso -= cortar
+    }
+
+    // Se ainda houver excesso, reduz proporcionalmente
+    while (excesso > 0 && form.numBoys > 0) {
+      form.numBoys--
+      excesso--
+      if (excesso <= 0) break
+      if (form.numGirls > 0) {
+        form.numGirls--
+        excesso--
+      }
+    }
+    while (excesso > 0 && form.numGirls > 0) {
+      form.numGirls--
+      excesso--
+    }
+
+    ajustarEspeciaisAoTotalAlunos()
+
+    exibirAlerta('info', `O formato ${getShapeLabel(s)} suporta no máximo 16 mesas. Os contadores foram reajustados para a capacidade máxima.`, 'Capacidade Ajustada')
+  }
+}
+
+// ==========================================
+// MODELOS PADRÃO DO SISTEMA (ATUALIZADOS)
+// ==========================================
+const modelosPadrao = [
+  {
+    id: 'padrao_retangular',
+    nomeModelo: 'Sala Tradicional (Fileiras)',
+    descricao: 'Disposição convencional retangular em grade ordenada, ideal para aulas expositivas.',
+    roomName: 'Sala Tradicional Inclusiva',
+    shape: 0,
+    numBoys: 7,
+    numGirls: 7,
+    numTEA: 2,
+    numADHD: 1,
+    extraDesks: 3,
+    numDesks: 17
+  },
+  {
+    id: 'padrao_semicirculo',
+    nomeModelo: 'Auditório / Anfiteatro',
+    descricao: 'Disposição em semicírculo com foco frontal no quadro, ideal para debates dinâmicos.',
+    roomName: 'Auditório em Semicírculo',
+    shape: 1,
+    numBoys: 6,
+    numGirls: 6,
+    numTEA: 2,
+    numADHD: 1,
+    extraDesks: 2,
+    numDesks: 14
+  },
+  {
+    id: 'padrao_circular',
+    nomeModelo: 'Roda de Conversa (Circular)',
+    descricao: 'Disposição em círculo 360°, promovendo integração horizontal de todos os participantes.',
+    roomName: 'Círculo de Discussão',
+    shape: 2,
+    numBoys: 5,
+    numGirls: 5,
+    numTEA: 1,
+    numADHD: 2,
+    extraDesks: 2,
+    numDesks: 12
+  }
+]
 
 onMounted(async () => {
   form.pinStreaming = gerarPinStreaming()
@@ -751,7 +1675,6 @@ const carregarModelosInstituicao = async (instId) => {
   try {
     const lista = []
 
-    // 1. Tenta buscar em instituicoes/${targetInstId}/salas_modelo
     try {
       const modelosRef = dbRef(database, `instituicoes/${targetInstId}/salas_modelo`)
       const modelosSnap = await get(modelosRef)
@@ -765,7 +1688,6 @@ const carregarModelosInstituicao = async (instId) => {
       console.warn("Aviso ao buscar em instituicoes/.../salas_modelo:", e)
     }
 
-    // 2. Fallback: busca também em salas_modelo na raiz filtrando pela instituição
     try {
       const qRoot = query(dbRef(database, 'salas_modelo'), orderByChild('instituicaoId'), equalTo(targetInstId))
       const rootSnap = await get(qRoot)
@@ -791,7 +1713,6 @@ const fetchDependencias = async (instituicaoId, facilitadorId) => {
   if (!instituicaoId) return
 
   try {
-    // 1. Buscar Grupos do Facilitador
     const gruposRef = dbRef(database, `instituicoes/${instituicaoId}/grupos`)
     const gruposSnap = await get(gruposRef)
     if (gruposSnap.exists()) {
@@ -801,7 +1722,6 @@ const fetchDependencias = async (instituicaoId, facilitadorId) => {
         .filter(g => g.facilitadorId === facilitadorId)
     }
 
-    // 2. Buscar Usuários/Alunos da Instituição via Query Indexada
     const qUsers = query(dbRef(database, 'usuarios'), orderByChild('instituicaoId'), equalTo(instituicaoId))
     const usersSnap = await get(qUsers)
     if (usersSnap.exists()) {
@@ -814,7 +1734,6 @@ const fetchDependencias = async (instituicaoId, facilitadorId) => {
       alunosDisponiveis.value = []
     }
 
-    // 3. Buscar Salas Modelo da Instituição
     await carregarModelosInstituicao(instituicaoId)
   } catch (error) {
     console.error("Erro ao buscar dependências:", error)
@@ -860,13 +1779,15 @@ const salvarModeloConfirmado = async () => {
       shape: Number(form.shape || 0),
       numBoys: Number(form.numBoys || 0),
       numGirls: Number(form.numGirls || 0),
-      numDesks: Number(form.numDesks || 0),
       numTEA: Number(form.numTEA || 0),
       numADHD: Number(form.numADHD || 0),
-      rows: Number(form.rows || 0),
-      cols: Number(form.cols || 0),
-      radius: Number(form.radius || 0),
-      maxDesksInSemiCircle: Number(form.maxDesksInSemiCircle || 0),
+      extraDesks: Number(form.extraDesks || 0),
+      numDesks: Number(totalMesas.value),
+      rows: Number(geometriaCalculada.value.rows),
+      cols: Number(geometriaCalculada.value.cols),
+      radius: Number(geometriaCalculada.value.radius),
+      maxDesksInSemiCircle: Number(geometriaCalculada.value.maxDesksInSemiCircle),
+      posicao_alunos: [...posicaoAlunos.value],
       criadoPor: criadoPor,
       criadorId: criadorId,
       instituicaoId: instId,
@@ -875,38 +1796,33 @@ const salvarModeloConfirmado = async () => {
 
     let savedKey = null
 
-    // 1. Tenta salvar na instituição: instituicoes/${instId}/salas_modelo
     try {
       const modelosRef = dbRef(database, `instituicoes/${instId}/salas_modelo`)
       const novoModeloRef = push(modelosRef)
       await set(novoModeloRef, payload)
       savedKey = novoModeloRef.key
     } catch (errInst) {
-      console.warn("Falha ao salvar em instituicoes/.../salas_modelo, tentando em salas_modelo raiz:", errInst)
-      // 2. Fallback: salva na raiz salas_modelo
+      console.warn("Falha ao salvar em instituicoes/.../salas_modelo, tentando na raiz:", errInst)
       const rootRef = dbRef(database, 'salas_modelo')
       const novoRootRef = push(rootRef)
       await set(novoRootRef, payload)
       savedKey = novoRootRef.key
     }
 
-    // Atualiza a lista em memória
     modelosDisponiveis.value.unshift({
       id: savedKey || Date.now().toString(),
       ...payload
     })
 
-    // Fecha o menu suspenso de salvar imediatamente
     modalSalvarAberto.value = false
     nomeNovoModelo.value = ''
     modalSalvarErro.value = ''
 
-    // Dispara alerta flutuante de sucesso claro e destacado
-    exibirAlerta('success', `Sala Modelo "${nome}" salva com sucesso para toda a sua instituição!`, 'Modelo Salvo!')
+    exibirAlerta('success', `Sala Modelo "${nome}" salva com sucesso para a instituição!`, 'Modelo Salvo!')
 
   } catch (error) {
     console.error("Erro ao salvar sala modelo:", error)
-    modalSalvarErro.value = error?.message || 'Erro ao salvar sala modelo. Verifique sua conexão e tente novamente.'
+    modalSalvarErro.value = error?.message || 'Erro ao salvar sala modelo.'
   } finally {
     isSavingModel.value = false
   }
@@ -932,16 +1848,20 @@ const aplicarModelo = (modelo) => {
   form.shape = Number(modelo.shape ?? 0)
   form.numBoys = Number(modelo.numBoys ?? 0)
   form.numGirls = Number(modelo.numGirls ?? 0)
-  form.numDesks = Number(modelo.numDesks ?? 0)
   form.numTEA = Number(modelo.numTEA ?? 0)
   form.numADHD = Number(modelo.numADHD ?? 0)
-  form.rows = Number(modelo.rows ?? 0)
-  form.cols = Number(modelo.cols ?? 0)
-  form.radius = Number(modelo.radius ?? 10)
-  form.maxDesksInSemiCircle = Number(modelo.maxDesksInSemiCircle ?? 0)
+  form.extraDesks = Number(modelo.extraDesks ?? 0)
 
+  // Se o modelo tiver posicao_alunos salva, utiliza diretamente
+  if (Array.isArray(modelo.posicao_alunos) && modelo.posicao_alunos.length > 0) {
+    posicaoAlunos.value = [...modelo.posicao_alunos]
+  } else {
+    sincronizarPosicoesAlunos()
+  }
+
+  assentoOrigemSwap.value = null
   modalCarregarAberto.value = false
-  exibirAlerta('success', `Modelo "${modelo.nomeModelo || modelo.roomName}" aplicado aos parâmetros da sala com sucesso!`, 'Modelo Carregado!')
+  exibirAlerta('success', `Modelo "${modelo.nomeModelo || modelo.roomName}" carregado com sucesso!`, 'Modelo Carregado!')
 }
 
 const podeExcluirModelo = (modelo) => {
@@ -973,13 +1893,16 @@ const executarExclusaoModelo = async () => {
     modelosDisponiveis.value = modelosDisponiveis.value.filter(m => m.id !== modeloId)
     modeloParaExcluir.value = null
 
-    exibirAlerta('success', `Modelo "${nome}" removido do catálogo com sucesso.`, 'Modelo Excluído')
+    exibirAlerta('success', `Modelo "${nome}" removido do catálogo.`, 'Modelo Excluído')
   } catch (error) {
     console.error("Erro ao excluir modelo:", error)
     exibirAlerta('error', 'Erro ao excluir modelo.', 'Falha na Exclusão')
   }
 }
 
+// ==========================================
+// SALVAMENTO DA SALA VR NO FIREBASE
+// ==========================================
 const salvarConfiguracao = async () => {
   if (!isFormValid.value) return
 
@@ -1017,27 +1940,34 @@ const salvarConfiguracao = async () => {
       },
       pinStreaming: pinFinal,
       
+      // Contadores adicionais
       numBoys: Number(form.numBoys || 0),
       numGirls: Number(form.numGirls || 0),
-      numDesks: Number(form.numDesks || 0),
       numTEA: Number(form.numTEA || 0),
       numADHD: Number(form.numADHD || 0),
-      shape: form.shape,
-      rows: form.rows,
-      cols: form.cols,
-      radius: form.radius,
-      maxDesksInSemiCircle: form.maxDesksInSemiCircle
+      extraDesks: Number(form.extraDesks || 0),
+
+      // Total de mesas na sala
+      numDesks: Number(totalMesas.value),
+
+      // Geometria calculada automaticamente
+      shape: Number(form.shape),
+      rows: Number(geometriaCalculada.value.rows),
+      cols: Number(geometriaCalculada.value.cols),
+      radius: Number(geometriaCalculada.value.radius),
+      maxDesksInSemiCircle: Number(geometriaCalculada.value.maxDesksInSemiCircle),
+
+      // Array de posicionamento de alunos estilo cinema (0=Vazia, 1=Normal, 2=TDAH, 3=TEA)
+      posicao_alunos: [...posicaoAlunos.value]
     }
 
     await set(novaConfigRef, payload)
     
-    exibirAlerta('success', `Sala VR criada com sucesso! PIN de Streaming VR: ${pinFinal}. Redirecionando...`, 'Sala Criada!')
+    exibirAlerta('success', `Sala VR criada com sucesso! Redirecionando...`, 'Sala Criada!')
     
-    form.roomName = ''
-    form.targetId = ''
     setTimeout(() => { 
       router.push('/home')
-    }, 1800)
+    }, 1600)
 
   } catch (error) {
     console.error("Erro ao salvar sala:", error)
@@ -1049,11 +1979,15 @@ const salvarConfiguracao = async () => {
 </script>
 
 <style scoped>
-.form-container-glass {
+/* ====================================================== */
+/* LAYOUT GERAL & ESPAÇO DE TRABALHO                      */
+/* ====================================================== */
+.form-container-cinema {
   width: 100%;
-  max-width: 960px;
+  max-width: 1440px;
   margin: 0 auto;
-  animation: glassFadeUp 0.5s ease both;
+  padding: 0 16px 40px;
+  animation: glassFadeUp 0.4s ease both;
 }
 
 .profile-hero-glass {
@@ -1062,27 +1996,35 @@ const salvarConfiguracao = async () => {
   -webkit-backdrop-filter: blur(24px) saturate(190%);
   border: 1px solid rgba(255, 255, 255, 0.9);
   border-radius: 24px;
-  padding: 28px 32px;
+  padding: 24px 32px;
   box-shadow: 0 12px 36px rgba(15, 23, 42, 0.05);
-  margin-bottom: 28px;
+  margin-bottom: 24px;
+}
+
+.cinema-hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
 }
 
 .profile-header-content {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 20px;
 }
 
 .user-avatar-glass {
-  width: 72px;
-  height: 72px;
-  border-radius: 20px;
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
   background: linear-gradient(135deg, #0071e3 0%, #3b82f6 50%, #10b981 100%);
   color: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.35rem;
+  font-size: 1.3rem;
   font-weight: 800;
   box-shadow: 0 8px 24px rgba(0, 113, 227, 0.3);
   flex-shrink: 0;
@@ -1095,7 +2037,7 @@ const salvarConfiguracao = async () => {
 .welcome-texts {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
 }
 
 .badge-role-tag {
@@ -1104,13 +2046,13 @@ const salvarConfiguracao = async () => {
   gap: 6px;
   padding: 4px 10px;
   border-radius: 9999px;
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 700;
   background: rgba(239, 246, 255, 0.9);
   border: 1px solid rgba(191, 219, 254, 0.9);
   color: #0071e3;
   align-self: flex-start;
-  margin-bottom: 4px;
+  margin-bottom: 2px;
 }
 
 .pulse-dot {
@@ -1123,7 +2065,7 @@ const salvarConfiguracao = async () => {
 
 .welcome-title {
   margin: 0;
-  font-size: 1.75rem;
+  font-size: 1.6rem;
   font-weight: 800;
   color: #0f172a;
   letter-spacing: -0.5px;
@@ -1132,221 +2074,10 @@ const salvarConfiguracao = async () => {
 .welcome-subtitle {
   margin: 0;
   color: #64748b;
-  font-size: 0.95rem;
+  font-size: 0.92rem;
 }
 
-/* Glass Form Card */
-.glass-form-card {
-  background: rgba(255, 255, 255, 0.82);
-  backdrop-filter: blur(28px) saturate(190%);
-  -webkit-backdrop-filter: blur(28px) saturate(190%);
-  border: 1px solid rgba(255, 255, 255, 0.95);
-  border-radius: 24px;
-  padding: 36px;
-  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.05);
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
-}
-
-.form-step-section {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-
-.step-badge-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.step-num {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: #0071e3;
-  color: white;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 800;
-  font-size: 0.85rem;
-  box-shadow: 0 4px 10px rgba(0, 113, 227, 0.3);
-}
-
-.step-title {
-  font-size: 1.2rem;
-  font-weight: 800;
-  color: #0f172a;
-  letter-spacing: -0.3px;
-  margin: 0;
-}
-
-/* Target Type Selector */
-.target-type-selector {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-}
-
-.target-card-option {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 18px 20px;
-  border-radius: 18px;
-  background: rgba(248, 250, 252, 0.8);
-  border: 2px solid rgba(226, 232, 240, 0.9);
-  cursor: pointer;
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.target-card-option:hover {
-  background: #ffffff;
-  border-color: #cbd5e1;
-  transform: translateY(-2px);
-}
-
-.target-card-option.active {
-  background: #eff6ff;
-  border-color: #0071e3;
-  box-shadow: 0 8px 24px rgba(0, 113, 227, 0.15);
-}
-
-.hidden-radio {
-  display: none;
-}
-
-.target-card-icon {
-  font-size: 2rem;
-}
-
-.target-card-info {
-  display: flex;
-  flex-direction: column;
-}
-
-.target-card-title {
-  font-size: 0.98rem;
-  font-weight: 700;
-  color: #0f172a;
-}
-
-.target-card-desc {
-  font-size: 0.78rem;
-  color: #64748b;
-}
-
-.target-check-mark {
-  position: absolute;
-  top: 14px;
-  right: 16px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: #0071e3;
-  color: white;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.75rem;
-  font-weight: 800;
-}
-
-.target-select-glass {
-  background: rgba(248, 250, 252, 0.85);
-  border: 1px solid rgba(226, 232, 240, 0.9);
-  padding: 18px;
-  border-radius: 16px;
-}
-
-.divider-glass {
-  height: 1px;
-  background: rgba(226, 232, 240, 0.8);
-}
-
-/* Grid Form Inputs */
-.grid-form-fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 18px;
-}
-
-.input-group-glass {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.input-group-glass.full-width {
-  width: 100%;
-}
-
-.input-label-glass {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.88rem;
-  font-weight: 700;
-  color: #334155;
-}
-
-.label-icon { font-size: 1rem; }
-
-.hint-text {
-  font-size: 0.76rem;
-  font-weight: 400;
-  color: #94a3b8;
-}
-
-.glass-input-field {
-  width: 100%;
-  padding: 12px 14px;
-  border-radius: 12px;
-  border: 1.5px solid rgba(203, 213, 225, 0.9);
-  background: #ffffff;
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: #0f172a;
-  outline: none;
-  transition: all 0.2s ease;
-}
-
-.glass-input-field:focus {
-  border-color: #0071e3;
-  box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.12);
-}
-
-.empty-error-hint {
-  font-size: 0.8rem;
-  color: #ef4444;
-  margin: 6px 0 0 0;
-  font-style: italic;
-}
-
-/* Step Header With Actions */
-.step-header-with-actions {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 14px;
-}
-
-.step-title-group {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.step-subtitle-desc {
-  font-size: 0.82rem;
-  color: #64748b;
-  margin: 0;
-}
-
+/* Ações Rápidas de Modelo */
 .model-quick-actions {
   display: flex;
   align-items: center;
@@ -1358,7 +2089,7 @@ const salvarConfiguracao = async () => {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 16px;
+  padding: 9px 18px;
   border-radius: 12px;
   font-size: 0.85rem;
   font-weight: 700;
@@ -1407,13 +2138,1409 @@ const salvarConfiguracao = async () => {
   box-shadow: 0 6px 18px rgba(16, 185, 129, 0.25);
 }
 
-/* Actions Footer */
-.form-actions-footer {
+/* Botões do Modo Sombra no Header */
+.btn-shadow-reveal {
+  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 50%, #2563eb 100%);
+  color: #ffffff;
+  border: 1.5px solid rgba(199, 210, 254, 0.8);
+  box-shadow: 0 4px 18px rgba(99, 102, 241, 0.4), 0 0 12px rgba(124, 58, 237, 0.25);
+  font-weight: 800;
+  animation: pulseGlowShadowBtn 2.5s infinite alternate;
+}
+
+@keyframes pulseGlowShadowBtn {
+  0% {
+    box-shadow: 0 4px 18px rgba(99, 102, 241, 0.4), 0 0 12px rgba(124, 58, 237, 0.25);
+    transform: translateY(0);
+  }
+  100% {
+    box-shadow: 0 6px 24px rgba(99, 102, 241, 0.65), 0 0 20px rgba(124, 58, 237, 0.5);
+    transform: translateY(-1px);
+  }
+}
+
+.btn-shadow-reveal:hover {
+  transform: translateY(-2px) scale(1.03);
+  box-shadow: 0 8px 28px rgba(99, 102, 241, 0.75), 0 0 25px rgba(124, 58, 237, 0.6);
+}
+
+.btn-shadow-hide {
+  background: rgba(245, 243, 255, 0.95);
+  border: 1.5px solid rgba(221, 214, 254, 0.9);
+  color: #6d28d9;
+}
+
+.btn-shadow-hide:hover {
+  background: #6d28d9;
+  color: #ffffff;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(109, 40, 217, 0.25);
+}
+
+.cinema-split-workspace {
+  display: grid;
+  grid-template-columns: 460px 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
+/* ====================================================== */
+/* PAINEL DA ESQUERDA: PARÂMETROS E CONTROLES            */
+/* ====================================================== */
+.cinema-left-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.panel-section-card {
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  border-radius: 20px;
+  padding: 24px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.panel-section-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.section-step-num {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #0071e3 0%, #0056b3 100%);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 0.9rem;
+  box-shadow: 0 4px 12px rgba(0, 113, 227, 0.3);
+  flex-shrink: 0;
+}
+
+.panel-section-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.3px;
+}
+
+.panel-section-desc {
+  margin: 3px 0 0 0;
+  font-size: 0.82rem;
+  color: #64748b;
+  line-height: 1.4;
+}
+
+/* Campos de Formulário Glass (Nome da Sala e Dropdowns) */
+.input-group-glass {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.input-label-glass {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #334155;
+}
+
+.label-icon {
+  font-size: 1.05rem;
+}
+
+.hint-text {
+  font-size: 0.76rem;
+  font-weight: 400;
+  color: #94a3b8;
+}
+
+.glass-input-field {
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(203, 213, 225, 0.95);
+  background: #ffffff;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #0f172a;
+  outline: none;
+  box-sizing: border-box;
+  transition: all 0.2s ease;
+}
+
+.glass-input-field:focus {
+  border-color: #0071e3;
+  box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.12);
+  background: #ffffff;
+}
+
+.glass-input-field option {
+  padding: 8px;
+  color: #0f172a;
+  background: #ffffff;
+}
+
+.target-select-glass {
+  background: rgba(248, 250, 252, 0.85);
+  border: 1.5px solid rgba(226, 232, 240, 0.9);
+  padding: 16px;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.empty-error-hint {
+  font-size: 0.8rem;
+  color: #ef4444;
+  margin: 4px 0 0 0;
+  font-style: italic;
+}
+
+/* Mini Card do PIN */
+.pin-mini-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #f0fdf4;
+  border: 1.5px solid #bbf7d0;
+  padding: 10px 16px;
+  border-radius: 12px;
+}
+
+.pin-mini-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pin-tag-badge {
+  font-size: 0.68rem;
+  font-weight: 800;
+  background: #10b981;
+  color: white;
+  padding: 3px 8px;
+  border-radius: 6px;
+  letter-spacing: 0.05em;
+}
+
+.pin-mini-num {
+  font-size: 1.25rem;
+  font-weight: 800;
+  font-family: monospace;
+  color: #0f172a;
+  letter-spacing: 0.15em;
+}
+
+.pin-mini-desc {
+  font-size: 0.76rem;
+  color: #059669;
+  font-weight: 500;
+}
+
+/* Seletor de Público */
+.target-type-selector.mini {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.target-card-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 2px solid #e2e8f0;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.target-card-option:hover {
+  background: #ffffff;
+  border-color: #cbd5e1;
+}
+
+.target-card-option.active {
+  background: #eff6ff;
+  border-color: #0071e3;
+  box-shadow: 0 4px 16px rgba(0, 113, 227, 0.12);
+}
+
+.hidden-radio {
+  display: none;
+}
+
+.target-card-icon {
+  font-size: 1.4rem;
+}
+
+.target-card-title {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.target-card-desc {
+  display: block;
+  font-size: 0.72rem;
+  color: #64748b;
+}
+
+/* Seletor de Formato (Cards de Geometria) */
+.shape-selector-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.shape-select-card {
+  background: #f8fafc;
+  border: 2px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.shape-select-card:hover {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  transform: translateY(-2px);
+}
+
+.shape-select-card.active {
+  background: #eff6ff;
+  border-color: #0071e3;
+  box-shadow: 0 6px 18px rgba(0, 113, 227, 0.16);
+}
+
+.shape-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.shape-icon {
+  font-size: 1.3rem;
+}
+
+.shape-limit-badge {
+  font-size: 0.68rem;
+  font-weight: 800;
+  background: #dbeafe;
+  color: #1d4ed8;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+
+.shape-limit-badge.arc {
+  background: #ede9fe;
+  color: #6d28d9;
+}
+
+.shape-limit-badge.circle {
+  background: #d1fae5;
+  color: #047857;
+}
+
+.shape-name {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.shape-sub {
+  font-size: 0.7rem;
+  color: #64748b;
+  line-height: 1.3;
+}
+
+/* Barra de Capacidade */
+.capacity-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.capacity-status-chip {
+  font-size: 0.78rem;
+  font-weight: 800;
+  background: #eff6ff;
+  color: #0071e3;
+  border: 1px solid #bfdbfe;
+  padding: 3px 10px;
+  border-radius: 9999px;
+}
+
+.capacity-status-chip.is-full {
+  background: #fffbeb;
+  color: #d97706;
+  border-color: #fde68a;
+}
+
+.capacity-status-chip.shadow-curtain-pill {
+  background: #f5f3ff;
+  border-color: #ddd6fe;
+  color: #6d28d9;
+  font-weight: 700;
+}
+
+.capacity-bar-container {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.capacity-bar-track {
+  width: 100%;
+  height: 8px;
+  background: #e2e8f0;
+  border-radius: 9999px;
+  overflow: hidden;
+}
+
+.capacity-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #0071e3 0%, #10b981 100%);
+  border-radius: 9999px;
+  transition: width 0.3s ease;
+}
+
+.capacity-bar-fill.bar-full {
+  background: linear-gradient(90deg, #d97706 0%, #ea580c 100%);
+}
+
+.capacity-legend-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+/* Grade de Steppers */
+.steppers-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stepper-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 1.5px solid #e2e8f0;
+  transition: all 0.2s ease;
+}
+
+.stepper-card:hover {
+  background: #ffffff;
+  border-color: #cbd5e1;
+}
+
+.stepper-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.stepper-icon {
+  font-size: 1.35rem;
+}
+
+.stepper-title {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.stepper-subtitle {
+  display: block;
+  font-size: 0.72rem;
+  color: #64748b;
+}
+
+.stepper-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.btn-stepper {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #0f172a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.btn-stepper:hover:not(:disabled) {
+  background: #0071e3;
+  color: white;
+  border-color: #0071e3;
+  transform: scale(1.05);
+}
+
+.btn-stepper:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.stepper-value {
+  min-width: 26px;
+  text-align: center;
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.stepper-card.tea-theme {
+  border-color: rgba(196, 181, 253, 0.7);
+  background: rgba(245, 243, 255, 0.7);
+}
+
+.stepper-card.tdah-theme {
+  border-color: rgba(254, 215, 170, 0.7);
+  background: rgba(255, 251, 235, 0.7);
+}
+
+.composition-summary-pill {
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 0.78rem;
+  color: #475569;
+  line-height: 1.45;
+}
+
+/* ====================================================== */
+/* SEÇÃO 3: COBERTURAS PARTE DE CIMA E DE BAIXO           */
+/* ====================================================== */
+.capacity-bar-shadow-cover {
+  background: linear-gradient(135deg, rgba(30, 27, 75, 0.85) 0%, rgba(15, 23, 42, 0.9) 100%);
+  border: 1px solid rgba(139, 92, 246, 0.35);
+  border-radius: 12px;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.25);
+  animation: glassFadeUp 0.3s ease both;
+  margin-top: 4px;
+}
+
+.shadow-cover-icon {
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.shadow-cover-text {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #c7d2fe;
+}
+
+.composition-summary-shadow-cover {
+  background: linear-gradient(135deg, rgba(30, 27, 75, 0.85) 0%, rgba(15, 23, 42, 0.9) 100%);
+  border: 1px solid rgba(139, 92, 246, 0.35);
+  border-radius: 12px;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.25);
+  animation: glassFadeUp 0.3s ease both;
+}
+
+.composition-summary-shadow-cover .shadow-cover-text {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #c7d2fe;
+}
+
+/* ====================================================== */
+/* PAINEL DA DIREITA: MAPA DE ASSENTOS ESTILO CINEMA      */
+/* ====================================================== */
+.cinema-right-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.relative-overflow {
+  position: relative;
+  overflow: hidden;
+}
+
+.cinema-stage-card {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(32px) saturate(190%);
+  -webkit-backdrop-filter: blur(32px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  border-radius: 24px;
+  padding: 24px;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 580px;
+  position: relative;
+}
+
+/* ====================================================== */
+/* OVERLAY DAS CORTINAS TEATRAIS DE CINEMA (ANIMAÇÃO)    */
+/* ====================================================== */
+.theatre-curtains-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 24px;
+}
+
+.theatre-curtains-overlay.curtains-closed {
+  pointer-events: auto;
+  visibility: visible;
+  transition: visibility 0s 0s;
+}
+
+.theatre-curtains-overlay.curtains-opened {
+  pointer-events: none;
+  visibility: hidden;
+  transition: visibility 0s 0.95s;
+}
+
+/* Asas das Cortinas (Esquerda e Direita) */
+.curtain-wing {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 52%;
+  z-index: 2;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 30%, #3b0764 0%, #1e1b4b 55%, #0f172a 100%);
+  box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.8);
+  will-change: transform;
+}
+
+.curtain-wing.curtain-left {
+  left: 0;
+  border-right: 3px solid rgba(251, 191, 36, 0.45);
+  box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.8), 8px 0 25px rgba(0, 0, 0, 0.7);
+  transform: translateX(0);
+  transition: transform 0.9s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.theatre-curtains-overlay.curtains-opened .curtain-wing.curtain-left {
+  transform: translateX(-102%) skewX(-1.5deg);
+}
+
+.curtain-wing.curtain-right {
+  right: 0;
+  border-left: 3px solid rgba(251, 191, 36, 0.45);
+  box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.8), -8px 0 25px rgba(0, 0, 0, 0.7);
+  transform: translateX(0);
+  transition: transform 0.9s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.theatre-curtains-overlay.curtains-opened .curtain-wing.curtain-right {
+  transform: translateX(102%) skewX(1.5deg);
+}
+
+/* Pregas Verticais do Tecido Aveludado */
+.wing-pleats {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  pointer-events: none;
+}
+
+.theatre-pleat {
+  flex: 1;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.08) 0%,
+    rgba(0, 0, 0, 0.55) 45%,
+    rgba(0, 0, 0, 0.75) 55%,
+    rgba(255, 255, 255, 0.06) 100%
+  );
+  box-shadow: inset 0 -40px 60px rgba(0, 0, 0, 0.7);
+}
+
+/* Dobra na Borda de Encontro */
+.wing-edge-fold {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 18px;
+  background: linear-gradient(90deg, rgba(251, 191, 36, 0.15), rgba(0, 0, 0, 0.6));
+}
+
+.curtain-left .wing-edge-fold {
+  right: 0;
+}
+
+.curtain-right .wing-edge-fold {
+  left: 0;
+}
+
+/* Lambrequim / Bandô Superior do Palco */
+.curtain-pelmet-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 48px;
+  z-index: 4;
+  display: flex;
+  align-items: flex-start;
+  pointer-events: none;
+  background: linear-gradient(180deg, #1e1b4b 0%, rgba(15, 23, 42, 0.95) 100%);
+  border-bottom: 2px solid rgba(251, 191, 36, 0.5);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  transform: translateY(0);
+  transition: transform 0.6s cubic-bezier(0.25, 1, 0.5, 1);
+  will-change: transform;
+}
+
+.theatre-curtains-overlay.curtains-opened .curtain-pelmet-top {
+  transform: translateY(-100%);
+}
+
+.pelmet-swag {
+  flex: 1;
+  height: 38px;
+  background: radial-gradient(ellipse at 50% 0%, #3b0764 0%, #1e1b4b 70%, #0f172a 100%);
+  border-bottom-left-radius: 50% 20px;
+  border-bottom-right-radius: 50% 20px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4), inset 0 2px 4px rgba(255, 255, 255, 0.1);
+  border-bottom: 2px solid rgba(251, 191, 36, 0.35);
+}
+
+.pelmet-gold-trim {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #fbbf24 0%, #f59e0b 50%, #d97706 100%);
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.6);
+}
+
+/* Caixa Central Flutuante com Botão Gigante de Revelação */
+.curtain-center-box {
+  position: relative;
+  z-index: 10;
+  background: rgba(15, 23, 42, 0.88);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  border: 1.5px solid rgba(167, 139, 250, 0.4);
+  border-radius: 28px;
+  padding: 38px 44px;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.65), 0 0 50px rgba(99, 102, 241, 0.3);
+  max-width: 540px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 0.4s ease 0.2s, transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) 0.2s;
+  will-change: opacity, transform;
+}
+
+.theatre-curtains-overlay.curtains-opened .curtain-center-box {
+  opacity: 0;
+  transform: scale(0.85);
+  pointer-events: none;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.curtain-badge-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(99, 102, 241, 0.25);
+  border: 1px solid rgba(165, 180, 252, 0.45);
+  color: #c7d2fe;
+  padding: 5px 14px;
+  border-radius: 9999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.pulse-spotlight-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #a5b4fc;
+  box-shadow: 0 0 10px #818cf8;
+}
+
+.curtain-theatre-mask {
+  font-size: 3.5rem;
+  line-height: 1;
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.6));
+  animation: floatCurtainMask 3s ease-in-out infinite;
+}
+
+.curtain-hero-title {
+  color: #ffffff;
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+
+.curtain-hero-desc {
+  color: #94a3b8;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  margin: 0;
+}
+
+/* BOTÃO SUPER DESTACADO "MOSTRAR TUDO" */
+.btn-curtain-reveal-big {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 36px;
+  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 50%, #2563eb 100%);
+  color: #ffffff;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-radius: 18px;
+  font-size: 1.1rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 12px 36px rgba(99, 102, 241, 0.55), 0 0 30px rgba(124, 58, 237, 0.45);
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  margin-top: 6px;
+}
+
+.btn-reveal-shine {
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+  transform: skewX(-25deg);
+  animation: curtainButtonShine 3.5s infinite;
+}
+
+@keyframes curtainButtonShine {
+  0% {
+    left: -100%;
+  }
+  30%, 100% {
+    left: 200%;
+  }
+}
+
+.btn-curtain-reveal-big:hover {
+  transform: translateY(-3px) scale(1.03);
+  box-shadow: 0 16px 44px rgba(99, 102, 241, 0.75), 0 0 45px rgba(124, 58, 237, 0.65);
+  border-color: rgba(255, 255, 255, 0.8);
+}
+
+.btn-reveal-icon {
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+.btn-reveal-label {
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.curtain-footer-hint {
+  color: #64748b;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+/* Botão Rápido de Fechar Cortinas no Toolbar do Mapa */
+.btn-close-curtains-quick {
+  background: #f5f3ff !important;
+  color: #6d28d9 !important;
+  border: 1.5px solid #ddd6fe !important;
+  font-weight: 800 !important;
+}
+
+.btn-close-curtains-quick:hover {
+  background: #6d28d9 !important;
+  color: #ffffff !important;
+  border-color: #6d28d9 !important;
+  transform: translateY(-1px);
+}
+
+/* BARRA DE STATUS ABERTA (REVELADA) */
+.cinema-shadow-open-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: rgba(248, 250, 252, 0.95);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: 12px;
+  padding: 10px 18px;
+  margin-bottom: 4px;
+}
+
+.shadow-open-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #059669;
+}
+
+.status-dot-active {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 8px #10b981;
+}
+
+.btn-rehide-curtains {
+  background: rgba(241, 245, 249, 0.9);
+  border: 1px solid rgba(203, 213, 225, 0.9);
+  border-radius: 8px;
+  padding: 6px 14px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #475569;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-rehide-curtains:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+/* Quadro / Lousa Frontal (No mesmo campo dos alunos) */
+.chalkboard-reference {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  max-width: 680px;
+  margin-bottom: 6px;
+  z-index: 5;
+}
+
+.chalkboard-frame {
+  width: 100%;
+  max-width: 680px;
+  background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+  border: 3px solid #475569;
+  border-radius: 16px;
+  padding: 8px 16px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18), inset 0 2px 6px rgba(255, 255, 255, 0.1);
+}
+
+.chalkboard-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #ffffff;
+}
+
+.chalk-icon {
+  font-size: 1.2rem;
+}
+
+.chalk-title {
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #f8fafc;
+}
+
+.chalk-badge {
+  font-size: 0.65rem;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.15);
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: #94a3b8;
+  letter-spacing: 0.05em;
+}
+
+.chalkboard-direction-indicator {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.arrow-down {
+  color: #0071e3;
+  font-size: 0.7rem;
+}
+
+/* Toolbar e Legenda do Mapa */
+.cinema-map-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 10px 14px;
+}
+
+.map-legend-items {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.legend-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #334155;
+}
+
+.leg-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.leg-dot.blue { background: #2563eb; box-shadow: 0 0 6px rgba(37, 99, 235, 0.4); }
+.leg-dot.orange { background: #ea580c; box-shadow: 0 0 6px rgba(234, 88, 12, 0.4); }
+.leg-dot.purple { background: #8b5cf6; box-shadow: 0 0 6px rgba(139, 92, 246, 0.4); }
+.leg-dot.gray { background: #94a3b8; }
+
+.map-quick-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-map-action {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #334155;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.btn-map-action:hover {
+  background: #0071e3;
+  color: white;
+  border-color: #0071e3;
+}
+
+.map-instruction-banner {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 0.78rem;
+  color: #1e40af;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.swap-active-text {
+  font-weight: 600;
+  color: #0071e3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-cancel-swap {
+  background: #fee2e2;
+  border: 1px solid #fca5a5;
+  color: #dc2626;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+/* ====================================================== */
+/* VIEWPORT DO CINEMA E DISPOSIÇÕES GEOMÉTRICAS           */
+/* ====================================================== */
+.cinema-viewport {
+  min-height: 480px;
+  background: radial-gradient(circle at center, #ffffff 0%, #f8fafc 100%);
+  border: 1.5px dashed #cbd5e1;
+  border-radius: 20px;
+  padding: 24px 20px 30px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 20px;
+  position: relative;
+  overflow: hidden;
+}
+
+.empty-cinema-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  color: #64748b;
+}
+
+.empty-cinema-icon {
+  font-size: 3rem;
+}
+
+/* Cartão da Cadeira Estilo Cinema */
+.cinema-seat-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px 8px;
+  border-radius: 14px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  user-select: none;
+  min-width: 68px;
+}
+
+.cinema-seat-card:not(.circular-positioned):hover {
+  transform: translateY(-3px) scale(1.04);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+}
+
+.cinema-seat-card.circular-positioned:hover {
+  box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.4), 0 8px 20px rgba(0, 0, 0, 0.15);
+  z-index: 50;
+}
+
+.cinema-seat-card.is-selected-swap {
+  border-color: #0071e3 !important;
+  box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.4), 0 8px 24px rgba(0, 113, 227, 0.5) !important;
+  animation: pulseGlow 1.2s infinite alternate !important;
+  z-index: 100 !important;
+}
+
+@keyframes pulseGlow {
+  from {
+    box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.35), 0 4px 16px rgba(0, 113, 227, 0.3);
+  }
+  to {
+    box-shadow: 0 0 0 6px rgba(0, 113, 227, 0.65), 0 8px 28px rgba(0, 113, 227, 0.55);
+  }
+}
+
+.seat-top-badge {
+  font-size: 0.64rem;
+  font-weight: 800;
+  opacity: 0.8;
+  letter-spacing: 0.05em;
+}
+
+.seat-chair-graphic {
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.seat-type-label {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Cores dos Assentos */
+.cinema-seat-card.seat-normal {
+  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+  border-color: #93c5fd;
+  color: #1e40af;
+}
+
+.cinema-seat-card.seat-tdah {
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border-color: #fcd34d;
+  color: #b45309;
+}
+
+.cinema-seat-card.seat-tea {
+  background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%);
+  border-color: #c4b5fd;
+  color: #6d28d9;
+}
+
+.cinema-seat-card.seat-vazia {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #64748b;
+  opacity: 0.75;
+}
+
+/* 1. Grid Retangular */
+.cinema-grid-rectangular {
+  display: grid;
+  gap: 14px;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+/* 2. Semicírculo */
+.cinema-semicircle-stage {
+  width: 100%;
+  max-width: 680px;
+  height: 380px;
+  position: relative;
+  margin: 0 auto;
+}
+
+.semicircle-focal-point {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.focal-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #0071e3;
+  box-shadow: 0 0 10px #0071e3;
+}
+
+.focal-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* 3. Círculo 360° */
+.cinema-circular-stage {
+  width: 100%;
+  max-width: 580px;
+  height: 400px;
+  position: relative;
+  margin: 0 auto;
+}
+
+.circular-center-hub {
+  position: absolute;
+  top: 54%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.hub-icon {
+  font-size: 1.6rem;
+}
+
+.hub-label {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.cinema-seat-card.circular-positioned {
+  position: absolute;
+  width: 58px;
+  min-width: 58px;
+  max-width: 58px;
+  height: 62px;
+  padding: 4px 2px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 12px;
+}
+
+.cinema-seat-card.circular-positioned .seat-chair-graphic {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.cinema-seat-card.circular-positioned .seat-type-label {
+  font-size: 0.6rem;
+}
+
+.cinema-seat-card.circular-positioned .seat-top-badge {
+  font-size: 0.6rem;
+}
+
+/* Painel de Telemetria Calculada */
+.cinema-telemetry-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.telemetry-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.telemetry-badge {
+  font-size: 0.68rem;
+  font-weight: 800;
+  background: #0071e3;
+  color: white;
+  padding: 2px 8px;
+  border-radius: 6px;
+  letter-spacing: 0.06em;
+}
+
+.telemetry-title {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.telemetry-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.telemetry-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.telemetry-item.full-span {
+  grid-column: 1 / -1;
+}
+
+.tel-label {
+  font-size: 0.72rem;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.tel-val {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.tel-code {
+  font-size: 0.78rem;
+  font-family: monospace;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  padding: 4px 8px;
+  border-radius: 8px;
+  color: #0071e3;
+  display: inline-block;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+/* ====================================================== */
+/* BARRA INFERIOR DE FINALIZAÇÃO                          */
+/* ====================================================== */
+.cinema-bottom-bar {
+  grid-column: 1 / -1;
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  border-radius: 20px;
+  padding: 18px 24px;
   display: flex;
   justify-content: flex-end;
   align-items: center;
   gap: 14px;
-  padding-top: 10px;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.05);
 }
 
 .btn-cancel-glass {
@@ -1437,33 +3564,26 @@ const salvarConfiguracao = async () => {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 13px 24px;
-  border-radius: 14px;
-  font-size: 0.95rem;
+  padding: 13px 22px;
+  border-radius: 12px;
+  font-size: 0.92rem;
   font-weight: 700;
   color: #059669;
   background: rgba(236, 253, 245, 0.9);
   border: 1.5px solid rgba(167, 243, 208, 0.9);
   cursor: pointer;
-  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: all 0.2s ease;
 }
 
 .btn-save-template-glass:hover:not(:disabled) {
   background: #059669;
-  color: #ffffff;
+  color: white;
   transform: translateY(-2px);
-  box-shadow: 0 8px 22px rgba(16, 185, 129, 0.25);
-}
-
-.btn-save-template-glass:disabled {
-  background: #f1f5f9;
-  color: #94a3b8;
-  border-color: #cbd5e1;
-  cursor: not-allowed;
+  box-shadow: 0 8px 20px rgba(16, 185, 129, 0.25);
 }
 
 .btn-submit-glass {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 10px;
   padding: 14px 32px;
@@ -1475,7 +3595,7 @@ const salvarConfiguracao = async () => {
   font-weight: 700;
   cursor: pointer;
   box-shadow: 0 8px 24px rgba(0, 113, 227, 0.3);
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .btn-submit-glass:hover:not(:disabled) {
@@ -1498,19 +3618,38 @@ const salvarConfiguracao = async () => {
   animation: spin 0.8s linear infinite;
 }
 
-/* Feedback Toast */
-.feedback-toast-glass {
-  padding: 12px 18px;
-  border-radius: 12px;
-  font-size: 0.92rem;
-  font-weight: 700;
-  text-align: center;
+/* ====================================================== */
+/* RESPONSIVIDADE                                         */
+/* ====================================================== */
+@media (max-width: 1100px) {
+  .cinema-split-workspace {
+    grid-template-columns: 1fr;
+  }
 }
 
-.feedback-toast-glass.success { background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; }
-.feedback-toast-glass.error { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
-
-/* MODAIS APPLE GLASSMORPHISM */
+@media (max-width: 680px) {
+  .shape-selector-grid {
+    grid-template-columns: 1fr;
+  }
+  .cinema-map-toolbar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .cinema-bottom-bar {
+    flex-direction: column;
+  }
+  .btn-submit-glass, .btn-save-template-glass, .btn-cancel-glass {
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+  }
+  .telemetry-grid {
+    grid-template-columns: 1fr;
+  }
+}
+/* ====================================================== */
+/* MODAIS APPLE GLASS                                     */
+/* ====================================================== */
 .modal-overlay {
   position: fixed;
   top: 0;
@@ -2008,7 +4147,9 @@ const salvarConfiguracao = async () => {
   transform: translateY(-1px);
 }
 
-/* TOAST FLUTUANTE GLOBAL */
+/* ====================================================== */
+/* TOAST FLUTUANTE GLOBAL                                 */
+/* ====================================================== */
 .floating-toast {
   position: fixed;
   top: 24px;
@@ -2173,122 +4314,5 @@ const salvarConfiguracao = async () => {
 
 .modal-alert-close:hover {
   color: #991b1b;
-}
-
-/* CARD DE CONFIGURAÇÃO DE PIN STREAMING (ESTRATÉGIA B) */
-.vr-pin-config-card {
-  background: linear-gradient(135deg, rgba(239, 246, 255, 0.9) 0%, rgba(240, 253, 250, 0.85) 100%);
-  border: 1.5px solid rgba(191, 219, 254, 0.9);
-  border-radius: 18px;
-  padding: 18px 22px;
-  margin-bottom: 22px;
-  box-shadow: 0 4px 18px rgba(37, 99, 235, 0.05);
-}
-
-.vr-pin-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 6px;
-}
-
-.pin-title-group {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.pin-strategy-badge {
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: #2563eb;
-  color: #ffffff;
-}
-
-.pin-section-title {
-  font-size: 0.95rem;
-  font-weight: 700;
-  color: #0f172a;
-  margin: 0;
-}
-
-.pin-fixed-badge {
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: #1e40af;
-  background: #dbeafe;
-  border: 1px solid #bfdbfe;
-  padding: 3px 10px;
-  border-radius: 20px;
-}
-
-.pin-section-desc {
-  font-size: 0.82rem;
-  color: #475569;
-  margin: 0 0 14px 0;
-  line-height: 1.4;
-}
-
-.pin-input-action-bar {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-.pin-display-wrapper {
-  display: inline-flex;
-  align-items: center;
-  background: #ffffff;
-  border: 2px solid #3b82f6;
-  border-radius: 12px;
-  padding: 3px 8px 3px 12px;
-  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.15);
-}
-
-.static-wrapper {
-  background: #f8fafc;
-  border-color: #2563eb;
-  padding: 6px 16px;
-}
-
-.pin-label-tag {
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  color: #2563eb;
-  margin-right: 10px;
-}
-
-.static-pin-number {
-  font-size: 1.35rem;
-  font-weight: 800;
-  color: #0f172a;
-  letter-spacing: 0.2em;
-  font-family: monospace;
-}
-
-.pin-note {
-  font-size: 0.8rem;
-  color: #059669;
-  font-weight: 500;
-}
-
-@media (max-width: 680px) {
-  .target-type-selector { grid-template-columns: 1fr; }
-  .grid-form-fields { grid-template-columns: 1fr; }
-  .glass-form-card { padding: 22px; }
-  .form-actions-footer { flex-direction: column; }
-  .btn-submit-glass, .btn-save-template-glass, .btn-cancel-glass { width: 100%; text-align: center; justify-content: center; }
-  .step-header-with-actions { flex-direction: column; align-items: flex-start; }
-  .model-quick-actions { width: 100%; }
-  .btn-quick-model { flex: 1; justify-content: center; }
-  .models-grid { grid-template-columns: 1fr; }
-  .preview-grid { grid-template-columns: 1fr; }
-  .vr-pin-header { flex-direction: column; align-items: flex-start; }
 }
 </style>

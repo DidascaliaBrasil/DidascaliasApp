@@ -182,7 +182,7 @@
           
           <div class="sala-chips-row">
             <span class="chip-info">Mesas: {{ sala.numDesks || 0 }}</span>
-            <span class="chip-info">Alunos: {{ (sala.numBoys || 0) + (sala.numGirls || 0) }}</span>
+            <span class="chip-info">Alunos: {{ getTotalAlunosSala(sala) }}</span>
             <span v-if="sala.numTEA" class="chip-info">🧩 {{ sala.numTEA }} TEA</span>
             <span v-if="sala.numADHD" class="chip-info">⚡ {{ sala.numADHD }} TDAH</span>
           </div>
@@ -426,7 +426,7 @@ import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { database } from '../../firebase' 
 import { ref as dbRef, get, set, remove, update, query, orderByChild, equalTo, onValue } from 'firebase/database'
-import { isSalaAtiva, getSituacaoLabel } from '../../utils/salaUtils'
+import { isSalaAtiva, getSituacaoLabel, getTotalAlunosSala } from '../../utils/salaUtils'
 
 const router = useRouter()
 
