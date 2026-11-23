@@ -55,19 +55,8 @@
             </div>
           </div>
 
-          <!-- Ações Rápidas de Modelo no Header + Botão Modo Sombra -->
+          <!-- Ações Rápidas de Modelo no Header -->
           <div class="model-quick-actions">
-            <!-- Botão de Destaque: Modo Sombra / Mostrar Tudo -->
-            <button 
-              type="button" 
-              :class="['btn-quick-model', modoSombra ? 'btn-shadow-reveal' : 'btn-shadow-hide']"
-              @click="toggleModoSombra"
-              :title="modoSombra ? 'Abrir cortinas e mostrar tudo' : 'Fechar cortinas (Modo Sombra)'"
-            >
-              <span class="btn-icon">{{ modoSombra ? '👁️' : '🎭' }}</span>
-              <span>{{ modoSombra ? 'Mostrar tudo' : 'Fechar Cortinas' }}</span>
-            </button>
-
             <button 
               type="button" 
               class="btn-quick-model btn-load-model"
@@ -248,23 +237,16 @@
                 <div style="flex: 1;">
                   <div class="capacity-header-row">
                     <h3 class="panel-section-title">Composição da Turma</h3>
-                    <span v-if="!modoSombra" :class="['capacity-status-chip', { 'is-full': capacidadeRestante === 0 }]">
+                    <span :class="['capacity-status-chip', { 'is-full': capacidadeRestante === 0 }]">
                       {{ totalMesas }} / {{ limiteMaximo }} mesas
-                    </span>
-                    <span v-else class="capacity-status-chip shadow-curtain-pill">
-                      🎭 Oculto (Modo Sombra)
                     </span>
                   </div>
                   <p class="panel-section-desc">Todos os contadores são adicionais e somam o total de carteiras.</p>
                 </div>
               </div>
 
-              <!-- PARTE DE CIMA: BARRA DE CAPACIDADE (OCULTA NO MODO SOMBRA) -->
-              <div v-if="modoSombra" class="capacity-bar-shadow-cover">
-                <span class="shadow-cover-icon">🎭</span>
-                <span class="shadow-cover-text">Capacidade em tempo real oculta pelo Modo Sombra</span>
-              </div>
-              <div v-else class="capacity-bar-container">
+              <!-- PARTE DE CIMA: BARRA DE CAPACIDADE -->
+              <div class="capacity-bar-container">
                 <div class="capacity-bar-track">
                   <div 
                     class="capacity-bar-fill" 
@@ -287,7 +269,7 @@
                     <span class="stepper-icon">👦</span>
                     <div>
                       <strong class="stepper-title">Meninos</strong>
-                      <span class="stepper-subtitle">Alunos típicos</span>
+                      <span class="stepper-subtitle">Alunos</span>
                     </div>
                   </div>
                   <div class="stepper-controls">
@@ -313,7 +295,7 @@
                     <span class="stepper-icon">👧</span>
                     <div>
                       <strong class="stepper-title">Meninas</strong>
-                      <span class="stepper-subtitle">Alunas típicas</span>
+                      <span class="stepper-subtitle">Alunas</span>
                     </div>
                   </div>
                   <div class="stepper-controls">
@@ -413,15 +395,26 @@
                   </div>
                 </div>
 
+                <!-- Total de Alunos(as) -->
+                <div class="stepper-card total-students-card">
+                  <div class="stepper-info">
+                    <span class="stepper-icon">👥</span>
+                    <div>
+                      <strong class="stepper-title">Total de Alunos(as)</strong>
+                      <span class="stepper-subtitle">Meninos + Meninas</span>
+                    </div>
+                  </div>
+                  <div class="total-students-display">
+                    <span class="total-students-number">{{ totalAlunos }}</span>
+                    <span class="total-students-unit">alunos(as)</span>
+                  </div>
+                </div>
+
               </div>
 
-              <!-- PARTE DE BAIXO: RESUMO DA COMPOSIÇÃO (OCULTO NO MODO SOMBRA) -->
-              <div v-if="modoSombra" class="composition-summary-shadow-cover">
-                <span class="shadow-cover-icon">🎭</span>
-                <span class="shadow-cover-text">Resumo cumulativo e total de carteiras protegidos pelo Modo Sombra</span>
-              </div>
-              <div v-else class="composition-summary-pill">
-                <span>💡 Configuração Atual: <strong>{{ totalAlunos }} Estudantes</strong> ({{ totalAlunosNormais }} típicos, {{ form.numADHD }} TDAH, {{ form.numTEA }} TEA) + <strong>{{ form.extraDesks }} Mesas Vazias</strong> = <strong>{{ totalMesas }} carteiras</strong> no ambiente virtual.</span>
+              <!-- PARTE DE BAIXO: RESUMO DA COMPOSIÇÃO -->
+              <div class="composition-summary-pill">
+                <span>💡 Configuração Atual: <strong>{{ totalAlunos }} Estudantes</strong> ({{ totalAlunosNormais }} típicos(as), {{ form.numADHD }} TDAH, {{ form.numTEA }} TEA) + <strong>{{ form.extraDesks }} Mesas Vazias</strong> = <strong>{{ totalMesas }} carteiras</strong> no ambiente virtual.</span>
               </div>
             </div>
 
@@ -433,30 +426,13 @@
           <div class="cinema-right-panel">
             
             <div class="cinema-stage-card relative-overflow">
-              
-              <!-- 0. BARRA DE STATUS ABERTA (VISÍVEL QUANDO CORTINAS ABERTAS COM BOTÃO FECHAR) -->
-              <div v-if="!modoSombra" class="cinema-shadow-open-bar">
-                <div class="shadow-open-status">
-                  <span class="status-dot-active"></span>
-                  <span>Visualização Completa Revelada</span>
-                </div>
-                <button 
-                  type="button" 
-                  class="btn-rehide-curtains" 
-                  @click="fecharCortinas" 
-                  title="Fechar as cortinas e reativar o Modo Sombra"
-                >
-                  <span class="btn-icon">🎭</span>
-                  <span>Fechar Cortinas (Modo Sombra)</span>
-                </button>
-              </div>
 
               <!-- 1. BARRA DE CONTROLE E LEGENDA INTERATIVA DO MAPA (EM CIMA DO QUADRO) -->
               <div class="cinema-map-toolbar">
                 <div class="map-legend-items">
                   <div class="legend-badge leg-normal">
                     <span class="leg-dot blue"></span>
-                    <span>Normal ({{ totalAlunosNormais }})</span>
+                    <span>Tipico(a) ({{ totalAlunosNormais }})</span>
                   </div>
                   <div class="legend-badge leg-tdah">
                     <span class="leg-dot orange"></span>
@@ -472,7 +448,7 @@
                   </div>
                 </div>
 
-                <!-- Ações Rápidas de Posicionamento + Botão Fechar Cortinas Rápido -->
+                <!-- Ações Rápidas de Posicionamento -->
                 <div class="map-quick-buttons">
                   <button 
                     type="button" 
@@ -498,15 +474,6 @@
                   >
                     🔄 Padrão
                   </button>
-                  <button 
-                    v-if="!modoSombra"
-                    type="button" 
-                    class="btn-map-action btn-close-curtains-quick" 
-                    @click="fecharCortinas"
-                    title="Fechar cortinas de cinema e reativar Modo Sombra"
-                  >
-                    🎭 Fechar Cortinas
-                  </button>
                 </div>
               </div>
 
@@ -514,7 +481,7 @@
               <div class="map-instruction-banner">
                 <span class="info-icon">💡</span>
                 <span v-if="assentoOrigemSwap === null">
-                  Clique em qualquer cadeira e depois em outra para <strong>trocar as posições</strong> dos estudantes.
+                  <strong>Segure e arraste</strong> para trocar alunos de lugar, ou clique em duas carteiras.
                 </span>
                 <span v-else class="swap-active-text">
                   Cadeira <strong>#{{ assentoOrigemSwap + 1 }}</strong> selecionada! Clique no assento de destino para realizar a troca.
@@ -560,10 +527,21 @@
                     :class="[
                       'cinema-seat-card',
                       getClasseTipoAssento(tipo),
-                      { 'is-selected-swap': assentoOrigemSwap === index }
+                      { 
+                        'is-selected-swap': assentoOrigemSwap === index,
+                        'is-dragging': draggedIndex === index,
+                        'is-drag-over': dragOverIndex === index
+                      }
                     ]"
+                    draggable="true"
+                    @dragstart="onDragStart(index, $event)"
+                    @dragover.prevent="onDragOver(index, $event)"
+                    @dragenter.prevent="onDragEnter(index, $event)"
+                    @dragleave="onDragLeave(index, $event)"
+                    @drop.prevent="onDrop(index, $event)"
+                    @dragend="onDragEnd"
                     @click="selecionarAssentoParaTroca(index)"
-                    :title="`Assento #${index + 1}: ${getLabelTipoAssento(tipo)} (Clique para trocar de lugar)`"
+                    :title="`Assento #${index + 1}: ${getLabelTipoAssento(tipo)} (Segure e arraste ou clique para trocar de lugar)`"
                   >
                     <div class="seat-top-badge">#{{ index + 1 }}</div>
                     <div class="seat-chair-graphic">
@@ -589,15 +567,26 @@
                     :class="[
                       'cinema-seat-card circular-positioned',
                       getClasseTipoAssento(seat.tipo),
-                      { 'is-selected-swap': assentoOrigemSwap === index }
+                      { 
+                        'is-selected-swap': assentoOrigemSwap === index,
+                        'is-dragging': draggedIndex === index,
+                        'is-drag-over': dragOverIndex === index
+                      }
                     ]"
                     :style="{
                       left: `${seat.x}%`,
                       top: `${seat.y}%`,
                       transform: 'translate(-50%, -50%)'
                     }"
+                    draggable="true"
+                    @dragstart="onDragStart(index, $event)"
+                    @dragover.prevent="onDragOver(index, $event)"
+                    @dragenter.prevent="onDragEnter(index, $event)"
+                    @dragleave="onDragLeave(index, $event)"
+                    @drop.prevent="onDrop(index, $event)"
+                    @dragend="onDragEnd"
                     @click="selecionarAssentoParaTroca(index)"
-                    :title="`Assento #${index + 1}: ${getLabelTipoAssento(seat.tipo)}`"
+                    :title="`Assento #${index + 1}: ${getLabelTipoAssento(seat.tipo)} (Segure e arraste ou clique para trocar de lugar)`"
                   >
                     <div class="seat-top-badge">#{{ index + 1 }}</div>
                     <div class="seat-chair-graphic">
@@ -623,15 +612,26 @@
                     :class="[
                       'cinema-seat-card circular-positioned',
                       getClasseTipoAssento(seat.tipo),
-                      { 'is-selected-swap': assentoOrigemSwap === index }
+                      { 
+                        'is-selected-swap': assentoOrigemSwap === index,
+                        'is-dragging': draggedIndex === index,
+                        'is-drag-over': dragOverIndex === index
+                      }
                     ]"
                     :style="{
                       left: `${seat.x}%`,
                       top: `${seat.y}%`,
                       transform: 'translate(-50%, -50%)'
                     }"
+                    draggable="true"
+                    @dragstart="onDragStart(index, $event)"
+                    @dragover.prevent="onDragOver(index, $event)"
+                    @dragenter.prevent="onDragEnter(index, $event)"
+                    @dragleave="onDragLeave(index, $event)"
+                    @drop.prevent="onDrop(index, $event)"
+                    @dragend="onDragEnd"
                     @click="selecionarAssentoParaTroca(index)"
-                    :title="`Assento #${index + 1}: ${getLabelTipoAssento(seat.tipo)}`"
+                    :title="`Assento #${index + 1}: ${getLabelTipoAssento(seat.tipo)} (Segure e arraste ou clique para trocar de lugar)`"
                   >
                     <div class="seat-top-badge">#{{ index + 1 }}</div>
                     <div class="seat-chair-graphic">
@@ -675,56 +675,6 @@
                     <span class="tel-label">Vetor posicao_alunos ({{ posicaoAlunos.length }} posições):</span>
                     <code class="tel-code notranslate" translate="no">[{{ posicaoAlunos.join(', ') }}]</code>
                   </div>
-                </div>
-              </div>
-
-              <!-- ======================================================== -->
-              <!-- CORTINAS TEATRAIS DE CINEMA COM ANIMAÇÃO DE ABERTURA     -->
-              <!-- ======================================================== -->
-              <div 
-                :class="['theatre-curtains-overlay', { 'curtains-opened': !modoSombra, 'curtains-closed': modoSombra }]"
-              >
-                <!-- Cortina Asa Esquerda -->
-                <div class="curtain-wing curtain-left">
-                  <div class="wing-pleats">
-                    <div v-for="p in 8" :key="`pleat-l-${p}`" class="theatre-pleat"></div>
-                  </div>
-                  <div class="wing-edge-fold"></div>
-                </div>
-
-                <!-- Cortina Asa Direita -->
-                <div class="curtain-wing curtain-right">
-                  <div class="wing-pleats">
-                    <div v-for="p in 8" :key="`pleat-r-${p}`" class="theatre-pleat"></div>
-                  </div>
-                  <div class="wing-edge-fold"></div>
-                </div>
-
-                <!-- Lambrequim / Bandô Superior do Palco -->
-                <div class="curtain-pelmet-top">
-                  <div class="pelmet-swag" v-for="s in 6" :key="`swag-${s}`"></div>
-                  <div class="pelmet-gold-trim"></div>
-                </div>
-
-                <!-- Caixa Central Flutuante com Botão Gigante de Revelação -->
-                <div class="curtain-center-box">
-                  <div class="curtain-badge-tag">
-                    <span class="pulse-spotlight-dot"></span>
-                    <span>MODO SOMBRA ATIVADO</span>
-                  </div>
-                  <span class="curtain-theatre-mask">🎭</span>
-                  <h3 class="curtain-hero-title">Cortina de Cinema Fechada</h3>
-                  <p class="curtain-hero-desc">
-                    O mapa de assentos, a disposição dos alunos (TEA, TDAH, típicos) e a telemetria estão ocultos para garantir a avaliação às cegas.
-                  </p>
-                  
-                  <!-- BOTÃO DESTACADO "MOSTRAR TUDO (ABRIR CORTINAS)" -->
-                  <button type="button" class="btn-curtain-reveal-big" @click="abrirCortinas">
-                    <span class="btn-reveal-shine"></span>
-                    <span class="btn-reveal-icon">👁️</span>
-                    <span class="btn-reveal-label">Mostrar tudo (Abrir Cortinas)</span>
-                  </button>
-                  <span class="curtain-footer-hint">Clique para abrir as cortinas e ver o mapa da turma</span>
                 </div>
               </div>
 
@@ -1085,30 +1035,6 @@ const gerarPinStreaming = () => {
 }
 
 // ==========================================
-// MODO SOMBRA (CORTINAS DE CINEMA / SALA ÀS CEGAS)
-// ==========================================
-// Sempre inicia fechada por padrão
-const modoSombra = ref(true)
-
-const abrirCortinas = () => {
-  modoSombra.value = false
-  exibirAlerta('info', 'Cortinas abertas! Visualização completa da turma revelada.', 'Modo Sombra Desativado')
-}
-
-const fecharCortinas = () => {
-  modoSombra.value = true
-  exibirAlerta('info', 'Modo Sombra ativado! As informações da turma foram ocultadas.', 'Cortinas Fechadas')
-}
-
-const toggleModoSombra = () => {
-  if (modoSombra.value) {
-    abrirCortinas()
-  } else {
-    fecharCortinas()
-  }
-}
-
-// ==========================================
 // FORMULÁRIO COM LÓGICA CUMULATIVA
 // ==========================================
 const form = reactive({
@@ -1134,8 +1060,10 @@ const COD_TEA = 3
 // Array de posições de alunos (tamanho = totalMesas)
 const posicaoAlunos = ref([])
 
-// Estado para interação de troca de assentos (Swap)
+// Estado para interação de troca de assentos (Swap e Drag-and-Drop)
 const assentoOrigemSwap = ref(null)
+const draggedIndex = ref(null)
+const dragOverIndex = ref(null)
 
 // ==========================================
 // COMPUTADOS DE CAPACIDADE E GEOMETRIA
@@ -1199,7 +1127,7 @@ const getShapeLabel = (s) => {
 const getLabelTipoAssento = (tipo) => {
   if (tipo === COD_TEA) return 'TEA'
   if (tipo === COD_TDAH) return 'TDAH'
-  if (tipo === COD_NORMAL) return 'Normal'
+  if (tipo === COD_NORMAL) return 'Tipico(a)'
   return 'Vazia'
 }
 
@@ -1456,9 +1384,26 @@ watch(
 )
 
 // ==========================================
-// INTERAÇÃO DO MAPA DE CINEMA (SWAP E AÇÕES)
+// INTERAÇÃO DO MAPA DE CINEMA (SWAP, DRAG & DROP E AÇÕES)
 // ==========================================
+const realizarTrocaAssentos = (origem, destino) => {
+  if (origem === null || destino === null || origem === destino) return
+  if (origem < 0 || destino < 0 || origem >= posicaoAlunos.value.length || destino >= posicaoAlunos.value.length) return
+
+  const novaLista = [...posicaoAlunos.value]
+  const temp = novaLista[origem]
+  novaLista[origem] = novaLista[destino]
+  novaLista[destino] = temp
+
+  posicaoAlunos.value = novaLista
+  assentoOrigemSwap.value = null
+
+  exibirAlerta('info', `Cadeira #${origem + 1} trocada com a Cadeira #${destino + 1}!`, 'Posição Atualizada')
+}
+
 const selecionarAssentoParaTroca = (index) => {
+  if (draggedIndex.value !== null) return
+
   if (assentoOrigemSwap.value === null) {
     // Primeiro clique: seleciona assento origem
     assentoOrigemSwap.value = index
@@ -1467,19 +1412,58 @@ const selecionarAssentoParaTroca = (index) => {
     assentoOrigemSwap.value = null
   } else {
     // Segundo clique: realiza o SWAP (troca de lugares)
-    const origem = assentoOrigemSwap.value
-    const destino = index
-
-    const novaLista = [...posicaoAlunos.value]
-    const temp = novaLista[origem]
-    novaLista[origem] = novaLista[destino]
-    novaLista[destino] = temp
-
-    posicaoAlunos.value = novaLista
-    assentoOrigemSwap.value = null
-
-    exibirAlerta('info', `Cadeira #${origem + 1} trocada com a Cadeira #${destino + 1}!`, 'Posição Atualizada')
+    realizarTrocaAssentos(assentoOrigemSwap.value, index)
   }
+}
+
+// Handlers de Drag & Drop (HTML5)
+const onDragStart = (index, event) => {
+  draggedIndex.value = index
+  if (event && event.dataTransfer) {
+    event.dataTransfer.effectAllowed = 'move'
+    event.dataTransfer.setData('text/plain', String(index))
+  }
+}
+
+const onDragOver = (index, event) => {
+  if (draggedIndex.value === null) return
+  if (event && event.dataTransfer) {
+    event.dataTransfer.dropEffect = 'move'
+  }
+}
+
+const onDragEnter = (index, event) => {
+  if (draggedIndex.value !== null && draggedIndex.value !== index) {
+    dragOverIndex.value = index
+  }
+}
+
+const onDragLeave = (index, event) => {
+  if (dragOverIndex.value === index) {
+    dragOverIndex.value = null
+  }
+}
+
+const onDrop = (targetIndex, event) => {
+  let sourceIndex = draggedIndex.value
+  if (sourceIndex === null && event && event.dataTransfer) {
+    const data = event.dataTransfer.getData('text/plain')
+    if (data !== '') {
+      sourceIndex = parseInt(data, 10)
+    }
+  }
+
+  if (sourceIndex !== null && !isNaN(sourceIndex) && sourceIndex !== targetIndex) {
+    realizarTrocaAssentos(sourceIndex, targetIndex)
+  }
+
+  draggedIndex.value = null
+  dragOverIndex.value = null
+}
+
+const onDragEnd = () => {
+  draggedIndex.value = null
+  dragOverIndex.value = null
 }
 
 // Ações rápidas de posicionamento
@@ -2138,45 +2122,6 @@ const salvarConfiguracao = async () => {
   box-shadow: 0 6px 18px rgba(16, 185, 129, 0.25);
 }
 
-/* Botões do Modo Sombra no Header */
-.btn-shadow-reveal {
-  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 50%, #2563eb 100%);
-  color: #ffffff;
-  border: 1.5px solid rgba(199, 210, 254, 0.8);
-  box-shadow: 0 4px 18px rgba(99, 102, 241, 0.4), 0 0 12px rgba(124, 58, 237, 0.25);
-  font-weight: 800;
-  animation: pulseGlowShadowBtn 2.5s infinite alternate;
-}
-
-@keyframes pulseGlowShadowBtn {
-  0% {
-    box-shadow: 0 4px 18px rgba(99, 102, 241, 0.4), 0 0 12px rgba(124, 58, 237, 0.25);
-    transform: translateY(0);
-  }
-  100% {
-    box-shadow: 0 6px 24px rgba(99, 102, 241, 0.65), 0 0 20px rgba(124, 58, 237, 0.5);
-    transform: translateY(-1px);
-  }
-}
-
-.btn-shadow-reveal:hover {
-  transform: translateY(-2px) scale(1.03);
-  box-shadow: 0 8px 28px rgba(99, 102, 241, 0.75), 0 0 25px rgba(124, 58, 237, 0.6);
-}
-
-.btn-shadow-hide {
-  background: rgba(245, 243, 255, 0.95);
-  border: 1.5px solid rgba(221, 214, 254, 0.9);
-  color: #6d28d9;
-}
-
-.btn-shadow-hide:hover {
-  background: #6d28d9;
-  color: #ffffff;
-  transform: translateY(-2px);
-  box-shadow: 0 6px 18px rgba(109, 40, 217, 0.25);
-}
-
 .cinema-split-workspace {
   display: grid;
   grid-template-columns: 460px 1fr;
@@ -2639,6 +2584,42 @@ const salvarConfiguracao = async () => {
 .stepper-card.tdah-theme {
   border-color: rgba(254, 215, 170, 0.7);
   background: rgba(255, 251, 235, 0.7);
+}
+
+.stepper-card.total-students-card {
+  border-color: rgba(252, 165, 165, 0.85);
+  background: linear-gradient(135deg, #fef2f2 0%, #fff1f2 100%);
+  box-shadow: 0 2px 8px rgba(239, 68, 68, 0.08);
+}
+
+.stepper-card.total-students-card:hover {
+  background: linear-gradient(135deg, #fee2e2 0%, #ffe4e6 100%);
+  border-color: #f87171;
+}
+
+.total-students-display {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 12px;
+  background: #ffffff;
+  border: 1.5px solid #fca5a5;
+  border-radius: 10px;
+  box-shadow: 0 1px 4px rgba(239, 68, 68, 0.1);
+}
+
+.total-students-number {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #dc2626;
+}
+
+.total-students-unit {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #ef4444;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
 }
 
 .composition-summary-pill {
@@ -3267,18 +3248,47 @@ const salvarConfiguracao = async () => {
   padding: 10px 8px;
   border-radius: 14px;
   border: 2px solid transparent;
-  cursor: pointer;
+  cursor: grab;
   transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
   user-select: none;
   min-width: 68px;
 }
 
-.cinema-seat-card:not(.circular-positioned):hover {
+.cinema-seat-card:active {
+  cursor: grabbing;
+}
+
+.cinema-seat-card.is-dragging {
+  opacity: 0.45;
+  cursor: grabbing;
+  transform: scale(0.94);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
+}
+
+.cinema-seat-card.circular-positioned.is-dragging {
+  opacity: 0.45;
+  transform: translate(-50%, -50%) scale(0.94) !important;
+}
+
+.cinema-seat-card.is-drag-over {
+  border: 2px dashed #0071e3 !important;
+  background: #dbeafe !important;
+  box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.3), 0 8px 24px rgba(0, 113, 227, 0.4) !important;
+  transform: scale(1.1) !important;
+  z-index: 80 !important;
+}
+
+.cinema-seat-card.circular-positioned.is-drag-over {
+  transform: translate(-50%, -50%) scale(1.18) !important;
+  z-index: 90 !important;
+}
+
+.cinema-seat-card:not(.circular-positioned):hover:not(.is-dragging):not(.is-drag-over) {
   transform: translateY(-3px) scale(1.04);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
 }
 
-.cinema-seat-card.circular-positioned:hover {
+.cinema-seat-card.circular-positioned:hover:not(.is-dragging):not(.is-drag-over) {
   box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.4), 0 8px 20px rgba(0, 0, 0, 0.15);
   z-index: 50;
 }
@@ -3314,7 +3324,6 @@ const salvarConfiguracao = async () => {
 .seat-type-label {
   font-size: 0.68rem;
   font-weight: 800;
-  text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
