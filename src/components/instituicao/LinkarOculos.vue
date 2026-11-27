@@ -513,4 +513,31 @@ const denyDevice = async (deviceId) => {
 .slide-side-leave-to .panel-content-glass {
   transform: translateX(100%);
 }
+
+@media (max-width: 640px) {
+  .panel-content-glass {
+    width: 100vw;
+    border-left: none;
+  }
+  .panel-navbar {
+    padding: 14px 16px;
+  }
+  .scroll-area {
+    padding: 16px;
+  }
+  .panel-heading {
+    font-size: 1.25rem;
+  }
+  .device-card-glass {
+    padding: 16px;
+    border-radius: 16px;
+  }
+  .info-row {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .card-actions-row {
+    flex-direction: column;
+  }
+}
 </style>

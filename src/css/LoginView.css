@@ -486,3 +486,43 @@
     margin-bottom: 0.5rem;
   }
 }
+
+/* Responsividade Mobile */
+@media (max-width: 640px) {
+  .master-layout {
+    align-items: flex-start;
+    min-height: 100dvh;
+    padding: 4.5rem 0.875rem 1.5rem 0.875rem;
+    overflow-y: auto;
+    overflow-x: clip;
+  }
+  .premium-card {
+    border-radius: 20px;
+  }
+  .auth-panel {
+    padding: 1.75rem 1.25rem;
+  }
+  .logo-showcase {
+    margin-bottom: 1.15rem;
+  }
+  .main-logo {
+    height: 40px;
+  }
+  .brand-name {
+    font-size: 1.35rem;
+  }
+  .auth-header h2 {
+    font-size: 1.3rem;
+  }
+  .auth-header p {
+    font-size: 0.88rem;
+    margin-bottom: 1.25rem;
+  }
+  .label-row {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .input-box input {
+    font-size: 16px;
+  }
+}

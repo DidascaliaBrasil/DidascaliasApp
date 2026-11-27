@@ -4,17 +4,7 @@
   <div class="home-layout">
     <div class="animated-background"></div>
 
-    <MenuLateral 
-      v-if="!isLoading" 
-      :user-data="userData" 
-    />
-
-    <nav class="navbar">
-      <div class="logo-area stagger-in">
-        <img src="../assets/Didas_Logo.png" alt="Didascalias Logo" class="main-logo" />
-        <span class="brand-name notranslate" translate="no">Didascalias</span>
-      </div>
-    </nav>
+    <TopNavbar :user-data="userData" />
 
     <main class="main-content">
       <div v-if="isLoading" class="loading-state stagger-in">
@@ -622,7 +612,7 @@ import { useAuthStore } from '../stores/auth'
 import { isSalaAtiva, getSituacaoLabel } from '../utils/salaUtils'
 import { parseAlunosVR, calcularMetricasCondicoesVR, getCondicaoBadgeMeta } from '../utils/alunosVRUtils'
 
-import MenuLateral from '../components/generic/MenuLateral.vue'
+import TopNavbar from '../components/generic/TopNavbar.vue'
 import { 
   carregarDadosCompletosInstituicao, 
   formatarData, 
@@ -1020,7 +1010,7 @@ onMounted(async () => {
 /* Room Selector Grid */
 .room-selector-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
   gap: 16px;
 }
 
@@ -1347,7 +1337,7 @@ onMounted(async () => {
 /* 3 Columns Grid */
 .room-details-grid-3 {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   gap: 20px;
 }
 
@@ -1705,7 +1695,7 @@ onMounted(async () => {
 
 .sessions-grid-modern {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
   gap: 16px;
 }
 
@@ -2201,5 +2191,77 @@ onMounted(async () => {
 @media (max-width: 768px) {
   .room-details-grid-3 { grid-template-columns: 1fr; }
   .sessions-grid-modern { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 640px) {
+  .profile-hero-glass,
+  .workspace-header-card {
+    padding: 16px;
+    border-radius: 18px;
+  }
+  .profile-header-content {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .user-avatar-glass {
+    width: 54px;
+    height: 54px;
+    border-radius: 15px;
+  }
+  .welcome-title,
+  .w-room-title {
+    font-size: 1.3rem;
+  }
+  .w-header-right {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  .big-session-counter,
+  .btn-delete-sala-results {
+    flex: 1;
+    justify-content: center;
+  }
+  .filter-pills-group {
+    width: 100%;
+    overflow-x: auto;
+  }
+  .search-box-glass {
+    min-width: 100%;
+    width: 100%;
+  }
+  .sess-card-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .sess-right-badges {
+    width: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+  .modal-overlay,
+  .delete-modal-overlay {
+    padding: 12px;
+  }
+  .modal-glass-container {
+    border-radius: 20px;
+  }
+  .modal-header,
+  .modal-body {
+    padding: 16px;
+  }
+  .session-modal-hero {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .session-meta-grid {
+    grid-template-columns: 1fr;
+  }
+  .delete-modal-actions {
+    flex-direction: column-reverse;
+  }
+  .empty-room-sessions-card {
+    padding: 24px 16px;
+  }
 }
 </style>

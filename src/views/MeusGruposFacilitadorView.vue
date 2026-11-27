@@ -4,17 +4,7 @@
   <div class="home-layout">
     <div class="animated-background"></div>
 
-    <MenuLateral 
-      v-if="!isLoading" 
-      :user-data="userData" 
-    />
-
-    <nav class="navbar">
-      <div class="logo-area stagger-in">
-        <img src="../assets/Didas_Logo.png" alt="Didascalias Logo" class="main-logo" />
-        <span class="brand-name notranslate" translate="no">Didascalias</span>
-      </div>
-    </nav>
+    <TopNavbar :user-data="userData" />
 
     <main class="main-content">
       <div v-if="isLoading" class="loading-state stagger-in">
@@ -158,7 +148,7 @@ import { database } from '../firebase'
 import { ref as dbRef, get, push, set, query, orderByChild, equalTo } from 'firebase/database'
 import { useAuthStore } from '../stores/auth'
 
-import MenuLateral from '../components/generic/MenuLateral.vue' 
+import TopNavbar from '../components/generic/TopNavbar.vue'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -259,7 +249,7 @@ const fetchMembrosInstituicao = async (instituicaoId) => {
     if (snapshotGrupos.exists()) {
       const todosGrupos = snapshotGrupos.val()
       Object.values(todosGrupos).forEach(grupo => {
-        if (!grupo) return
+        if (!grupo || grupo.status === 'encerrado') return
         
         const participantIds = new Set()
 
@@ -649,7 +639,7 @@ const criarGrupo = async () => {
 /* Cards Grid Glass */
 .cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
   gap: 18px;
 }
 
@@ -832,6 +822,34 @@ const criarGrupo = async () => {
 .empty-emoji { font-size: 2.5rem; display: block; margin-bottom: 8px; }
 
 @media (max-width: 680px) {
+  .profile-hero-glass {
+    padding: 18px 16px;
+    border-radius: 18px;
+    margin-bottom: 18px;
+  }
+  .profile-header-content {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .user-avatar-glass {
+    width: 54px;
+    height: 54px;
+    border-radius: 15px;
+    font-size: 1.1rem;
+  }
+  .welcome-title {
+    font-size: 1.35rem;
+  }
+  .glass-action-card {
+    padding: 16px;
+    border-radius: 18px;
+    margin-bottom: 22px;
+  }
+  .selection-header-glass {
+    flex-direction: column;
+    align-items: stretch;
+  }
   .group-input-row { flex-direction: column; }
   .btn-save-group-glass { padding: 14px; justify-content: center; }
   .search-box-glass { min-width: 100%; }

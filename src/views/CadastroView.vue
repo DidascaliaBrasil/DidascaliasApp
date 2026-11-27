@@ -32,6 +32,7 @@
       
       <div class="auth-panel">
         <div class="auth-wrapper">
+          <BotaoVoltar to="/" label="Voltar ao login" variant="inline" :ignore-guest-routes="false" />
           
           <div class="auth-header stagger-in-2">
             <div class="logo-showcase">
@@ -187,6 +188,7 @@ import { useRouter } from 'vue-router'
 import { auth, database } from '../firebase'
 import { createUserWithEmailAndPassword } from 'firebase/auth'
 import { ref as dbRef, get, set } from 'firebase/database'
+import BotaoVoltar from '../components/generic/BotaoVoltar.vue'
 
 const router = useRouter()
 

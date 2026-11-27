@@ -20,17 +20,7 @@
       </div>
     </transition>
 
-    <MenuLateral 
-      v-if="!isLoading" 
-      :user-data="userData" 
-    />
-
-    <nav class="navbar">
-      <div class="logo-area stagger-in">
-        <img src="../assets/Didas_Logo.png" alt="Didascalias Logo" class="main-logo" />
-        <span class="brand-name notranslate" translate="no">Didascalias</span>
-      </div>
-    </nav>
+    <TopNavbar :user-data="userData" />
 
     <main class="main-content">
       <div v-if="isLoading" class="loading-state stagger-in">
@@ -982,7 +972,7 @@ import { ref as dbRef, get, push, set, query, orderByChild, equalTo, remove } fr
 import { useAuthStore } from '../stores/auth'
 import { calcularGeometriaSala } from '../utils/salaUtils'
 
-import MenuLateral from '../components/generic/MenuLateral.vue' 
+import TopNavbar from '../components/generic/TopNavbar.vue'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -1703,7 +1693,7 @@ const fetchDependencias = async (instituicaoId, facilitadorId) => {
       const gruposData = gruposSnap.val()
       gruposDisponiveis.value = Object.keys(gruposData)
         .map(key => ({ id: key, ...gruposData[key] }))
-        .filter(g => g.facilitadorId === facilitadorId)
+        .filter(g => g.facilitadorId === facilitadorId && g.status !== 'encerrado')
     }
 
     const qUsers = query(dbRef(database, 'usuarios'), orderByChild('instituicaoId'), equalTo(instituicaoId))
@@ -3655,6 +3645,101 @@ const salvarConfiguracao = async () => {
   .telemetry-grid {
     grid-template-columns: 1fr;
   }
+  .cinema-stage-card {
+    padding: 14px;
+    border-radius: 18px;
+    min-height: 440px;
+  }
+  .cinema-viewport {
+    padding: 14px 10px 20px;
+    min-height: 360px;
+    overflow-x: auto;
+  }
+  .cinema-grid-rectangular {
+    gap: 8px;
+  }
+  .cinema-seat-card {
+    min-width: 52px;
+    padding: 7px 4px;
+    border-radius: 10px;
+  }
+  .seat-chair-graphic {
+    font-size: 1.15rem;
+  }
+  .cinema-semicircle-stage {
+    min-width: 320px;
+    height: 320px;
+  }
+  .cinema-circular-stage {
+    min-width: 310px;
+    height: 340px;
+  }
+  .cinema-seat-card.circular-positioned {
+    width: 46px;
+    min-width: 46px;
+    max-width: 46px;
+    height: 50px;
+  }
+  .curtain-center-box {
+    padding: 24px 18px;
+    margin: 12px;
+    border-radius: 20px;
+  }
+  .curtain-hero-title {
+    font-size: 1.25rem;
+  }
+  .btn-curtain-reveal-big {
+    padding: 13px 22px;
+    font-size: 0.96rem;
+    width: 100%;
+    justify-content: center;
+  }
+  .cinema-shadow-open-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  .map-quick-buttons {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  .modal-overlay {
+    padding: 10px;
+  }
+  .modal-glass-container {
+    border-radius: 20px;
+    max-height: 92dvh;
+  }
+  .modal-header,
+  .modal-tabs-bar,
+  .modal-body-scrollable,
+  .modal-body,
+  .modal-footer {
+    padding: 14px 16px;
+  }
+  .modal-tabs-bar {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .preview-grid {
+    grid-template-columns: 1fr;
+  }
+  .model-card-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .btn-apply-model {
+    width: 100%;
+    justify-content: center;
+  }
+  .modal-footer {
+    flex-direction: column-reverse;
+  }
+  .modal-footer button {
+    width: 100%;
+    justify-content: center;
+  }
 }
 /* ====================================================== */
 /* MODAIS APPLE GLASS                                     */
@@ -3823,7 +3908,7 @@ const salvarConfiguracao = async () => {
 
 .models-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr));
   gap: 16px;
 }
 
@@ -4175,8 +4260,8 @@ const salvarConfiguracao = async () => {
   -webkit-backdrop-filter: blur(28px) saturate(190%);
   box-shadow: 0 20px 45px rgba(15, 23, 42, 0.16), 0 4px 12px rgba(15, 23, 42, 0.05);
   max-width: 90vw;
-  width: auto;
-  min-width: 320px;
+  width: min(440px, calc(100vw - 24px));
+  min-width: 0;
 }
 
 .floating-toast.success {

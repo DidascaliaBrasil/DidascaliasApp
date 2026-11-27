@@ -4,35 +4,25 @@
   <div class="home-layout console-viewport-lock">
     <div class="animated-background"></div>
 
-    <!-- Menu Lateral da Aplicação -->
-    <MenuLateral 
-      v-if="!isLoading" 
-      :user-data="userData" 
-    />
-
-    <!-- Header / Navbar Principal Didascalias (Altura normal com espaço seguro à direita para o tradutor) -->
-    <nav class="navbar">
-      <div class="logo-area stagger-in">
-        <img src="../assets/Didas_Logo.png" alt="Didascalias Logo" class="main-logo" />
-        <span class="brand-name notranslate" translate="no">Didascalias</span>
-      </div>
-
-      <!-- Zona do Status com margem de segurança à direita para a extensão/widget de tradução do navegador -->
-      <div class="navbar-right-info safe-translate-space" v-if="sala">
-        <span :class="['session-live-pulse-badge', isSalaAtiva(sala) ? 'badge-sala-ativa' : 'badge-sala-inativa']">
+    <TopNavbar :user-data="userData" :hide-nav-pills="true">
+      <template #status>
+        <span
+          v-if="sala"
+          :class="['session-live-pulse-badge', isSalaAtiva(sala) ? 'badge-sala-ativa' : 'badge-sala-inativa']"
+        >
           <span class="pulse-beacon" v-if="isSalaAtiva(sala)"></span>
           <span class="idle-beacon" v-else></span>
           <span>{{ isSalaAtiva(sala) ? 'Sessão Ativa no VR' : 'Sessão Inativa' }}</span>
         </span>
-      </div>
-    </nav>
+      </template>
+    </TopNavbar>
 
     <!-- Conteúdo Principal - Console Didascalias -->
     <main class="console-main-content">
       <!-- Loading State -->
       <div v-if="isLoading" class="loading-state">
         <div class="spinner"></div>
-        <p>A carregar configuração e telemetria da sala VR...</p>
+        <p>Carregando configuração e telemetria da sala VR...</p>
       </div>
 
       <!-- Erro ao Encontrar Sala -->
@@ -60,6 +50,14 @@
               <span class="room-badge-icon">🥽</span>
               <span class="room-badge-name notranslate" translate="no">{{ sala.roomName || 'Sala VR' }}</span>
             </div>
+
+            <span
+              :class="['session-live-pulse-badge', 'mobile-only-status', isSalaAtiva(sala) ? 'badge-sala-ativa' : 'badge-sala-inativa']"
+            >
+              <span class="pulse-beacon" v-if="isSalaAtiva(sala)"></span>
+              <span class="idle-beacon" v-else></span>
+              <span>{{ isSalaAtiva(sala) ? 'Sessão Ativa no VR' : 'Sessão Inativa' }}</span>
+            </span>
           </div>
 
           <!-- AÇÕES DA SESSÃO VR (INICIAR, ENCERRAR, RESET TURMA) -->
@@ -734,7 +732,7 @@ import { ref as dbRef, get, update, remove, query, orderByChild, equalTo, push, 
 import { useAuthStore } from '../stores/auth'
 import { isSalaAtiva } from '../utils/salaUtils'
 import { parseAlunosVR } from '../utils/alunosVRUtils'
-import MenuLateral from '../components/generic/MenuLateral.vue'
+import TopNavbar from '../components/generic/TopNavbar.vue'
 import { useVRStream } from '../composables/useVRStream'
 
 const router = useRouter()
@@ -1522,6 +1520,11 @@ const participantesFiltrados = computed(() => {
 })
 
 const voltar = () => {
+  const previousPath = router.options.history.state?.back || window.history.state?.back || ''
+  if (previousPath && previousPath !== '/' && previousPath !== '/cadastro') {
+    router.back()
+    return
+  }
   router.push('/home')
 }
 
@@ -1891,8 +1894,8 @@ onUnmounted(() => {
 .console-main-content {
   flex: 1;
   min-height: 0;
-  height: calc(100vh - 52px);
-  padding: 8px 18px 10px 88px;
+  height: calc(100vh - 64px);
+  padding: 10px 18px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -1980,6 +1983,61 @@ onUnmounted(() => {
   font-size: 0.86rem;
   font-weight: 800;
   color: #0f172a;
+}
+
+.session-live-pulse-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 9999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.session-live-pulse-badge.badge-sala-ativa {
+  background: #dcfce7;
+  color: #15803d;
+  border: 1px solid #86efac;
+}
+
+.session-live-pulse-badge.badge-sala-inativa {
+  background: #f1f5f9;
+  color: #64748b;
+  border: 1px solid #cbd5e1;
+}
+
+.pulse-beacon {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #16a34a;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2);
+  animation: beaconPulse 1.6s ease-in-out infinite;
+}
+
+.idle-beacon {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #94a3b8;
+}
+
+.mobile-only-status {
+  display: none;
+}
+
+@keyframes beaconPulse {
+  0%, 100% {
+    transform: scale(0.92);
+    opacity: 0.85;
+  }
+  50% {
+    transform: scale(1.18);
+    opacity: 1;
+  }
 }
 
 .toolbar-center-actions {
@@ -3915,12 +3973,131 @@ onUnmounted(() => {
 }
 
 @media (max-width: 960px) {
+  .console-viewport-lock {
+    height: auto;
+    min-height: 100dvh;
+    max-height: none;
+    overflow-y: auto;
+    overflow-x: clip;
+  }
+  .console-main-content {
+    height: auto;
+    overflow: visible;
+    padding: 10px 12px 24px 12px;
+  }
+  .console-wrapper {
+    height: auto;
+    overflow: visible;
+    gap: 10px;
+  }
+  .console-session-toolbar {
+    flex-wrap: wrap;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .toolbar-left,
+  .toolbar-center-actions,
+  .toolbar-right-tools {
+    flex-wrap: wrap;
+  }
+  .console-split-layout {
+    grid-template-columns: 1fr;
+    height: auto;
+    overflow: visible;
+    padding: 12px;
+  }
+  .console-left-column {
+    height: auto;
+    overflow: visible;
+  }
   .console-main-content-split {
     grid-template-columns: 1fr;
-    overflow-y: auto;
+    overflow: visible;
+    gap: 12px;
+  }
+  .scenarios-and-sounds-wrapper {
+    min-height: 340px;
+    max-height: 460px;
   }
   .console-video-column {
-    min-height: 280px;
+    min-height: 260px;
+  }
+  .console-right-column {
+    border-left: none;
+    border-top: 1.5px solid #e2e8f0;
+    padding-left: 0;
+    padding-top: 14px;
+    height: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .toolbar-left {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .toolbar-room-badge {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .room-badge-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mobile-only-status {
+    display: inline-flex;
+  }
+  .toolbar-center-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .toolbar-center-actions .btn-reset-all {
+    grid-column: 1 / -1;
+  }
+  .toolbar-center-actions .btn-didas-session {
+    justify-content: center;
+    padding: 8px 10px;
+    font-size: 0.78rem;
+  }
+  .scenario-desc-tooltip {
+    width: min(220px, calc(100vw - 80px));
+  }
+  .toolbar-right-tools {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .toolbar-right-tools .btn-didas-tool {
+    flex: 1;
+    justify-content: center;
+    padding: 7px 8px;
+  }
+  .video-player-bottombar {
+    flex-wrap: wrap;
+    height: auto;
+    padding: 8px 10px;
+    gap: 8px;
+  }
+  .sounds-dock-center {
+    display: none;
+  }
+  .floating-feedback-toast {
+    left: 12px;
+    right: 12px;
+    top: 64px;
+  }
+  .config-modal-box {
+    width: calc(100% - 24px);
+    max-height: 90dvh;
+    overflow-y: auto;
+  }
+  .delete-modal-box {
+    padding: 20px 16px;
+    width: calc(100% - 24px);
+  }
+  .delete-modal-actions {
+    flex-direction: column-reverse;
   }
 }
 </style>

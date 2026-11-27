@@ -4,19 +4,7 @@
   <div class="home-layout">
     <div class="animated-background"></div>
 
-    <MenuLateral 
-      v-if="!isLoading" 
-      :user-data="userData" 
-      @abrir-linkar-oculos="oculosModalStore.abrirLinkar()"
-      @abrir-gerenciar-oculos="oculosModalStore.abrirGerenciar()"
-    />
-
-    <nav class="navbar">
-      <div class="logo-area stagger-in">
-        <img src="../assets/Didas_Logo.png" alt="Didascalias Logo" class="main-logo" />
-        <span class="brand-name notranslate" translate="no">Didascalias</span>
-      </div>
-    </nav>
+    <TopNavbar :user-data="userData" :show-back="false" />
 
     <main class="main-content">
       <div v-if="isLoading" class="loading-state stagger-in">
@@ -56,7 +44,7 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useOculosModalStore } from '../stores/oculosModal'
 
-import MenuLateral from '../components/generic/MenuLateral.vue' 
+import TopNavbar from '../components/generic/TopNavbar.vue'
 import HomeInstituicao from '../components/instituicao/HomeInstituicao.vue'
 import HomeFacilitador from '../components/facilitador/HomeFacilitador.vue'
 import HomeUsuario from '../components/usuario/HomeUsuario.vue'

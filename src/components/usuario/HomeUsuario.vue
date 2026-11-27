@@ -662,7 +662,7 @@ onMounted(async () => {
 /* Cards Grid Glass */
 .cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
   gap: 20px;
 }
 
@@ -1167,4 +1167,56 @@ onMounted(async () => {
 
 .glass-modal-enter-active, .glass-modal-leave-active { transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
 .glass-modal-enter-from, .glass-modal-leave-to { opacity: 0; transform: scale(0.96) translateY(10px); }
+
+@media (max-width: 640px) {
+  .profile-hero-glass {
+    padding: 18px 16px;
+    border-radius: 18px;
+    gap: 14px;
+  }
+  .profile-header-content {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .user-avatar-glass {
+    width: 54px;
+    height: 54px;
+    min-width: 54px;
+    min-height: 54px;
+    border-radius: 15px;
+    font-size: 1.1rem;
+  }
+  .welcome-title {
+    font-size: 1.35rem;
+  }
+  .quick-actions-bar {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .stats-row {
+    gap: 8px;
+    margin-bottom: 22px;
+  }
+  .stat-pill {
+    flex: 1 1 calc(50% - 8px);
+    justify-content: center;
+    padding: 8px 12px;
+  }
+  .my-mini-session-row {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 10px;
+  }
+  .modal-overlay {
+    padding: 12px;
+  }
+  .modal-glass-container {
+    border-radius: 20px;
+  }
+  .modal-header,
+  .modal-body {
+    padding: 16px 18px;
+  }
+}
 </style>

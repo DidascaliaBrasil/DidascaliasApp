@@ -3,15 +3,7 @@
     <!-- BARRA SUPERIOR LIMPA (BRANCO E CINZA) -->
     <header class="transmissao-header">
       <div class="header-left">
-        <button 
-          type="button" 
-          class="btn-nav-back"
-          @click="voltarAoConsole"
-          title="Voltar ao console de controle"
-        >
-          <span class="back-arrow">←</span>
-          <span>Voltar</span>
-        </button>
+        <BotaoVoltar :custom-action="voltarAoConsole" />
 
         <div class="room-info-badge">
           <span class="room-icon">🥽</span>
@@ -110,6 +102,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { database } from '../firebase'
 import { ref as dbRef, get, update } from 'firebase/database'
 import { useVRStream } from '../composables/useVRStream'
+import BotaoVoltar from '../components/generic/BotaoVoltar.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -207,8 +200,8 @@ onUnmounted(() => {
 
 <style scoped>
 .transmissao-page-container {
-  min-height: 100vh;
-  height: 100vh;
+  min-height: 100dvh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   background: #f8fafc;
@@ -503,5 +496,53 @@ onUnmounted(() => {
 .btn-ctrl-icon {
   font-size: 0.85rem;
   color: #475569;
+}
+
+@media (max-width: 768px) {
+  .transmissao-header {
+    height: auto;
+    min-height: 52px;
+    padding: 10px 64px 10px 12px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .header-left {
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+  }
+  .room-info-badge {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+  .room-title {
+    font-size: 0.82rem;
+    word-break: break-word;
+  }
+  .header-lang-spacer {
+    display: none;
+  }
+  .transmissao-viewport {
+    padding: 10px;
+  }
+  .transmissao-screen {
+    margin: 6px;
+  }
+  .transmissao-bottombar {
+    height: auto;
+    min-height: 48px;
+    padding: 8px 12px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .player-volume-slider {
+    width: 70px;
+  }
+  .player-actions-wrap {
+    flex-wrap: wrap;
+  }
+  .clean-placeholder-title {
+    font-size: 1.05rem;
+  }
 }
 </style>

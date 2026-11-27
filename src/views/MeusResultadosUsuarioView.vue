@@ -4,17 +4,7 @@
   <div class="home-layout">
     <div class="animated-background"></div>
 
-    <MenuLateral 
-      v-if="!isLoading" 
-      :user-data="userData" 
-    />
-
-    <nav class="navbar">
-      <div class="logo-area stagger-in">
-        <img src="../assets/Didas_Logo.png" alt="Didascalias Logo" class="main-logo" />
-        <span class="brand-name notranslate" translate="no">Didascalias</span>
-      </div>
-    </nav>
+    <TopNavbar :user-data="userData" />
 
     <main class="main-content">
       <div v-if="isLoading" class="loading-state stagger-in">
@@ -289,7 +279,7 @@ import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 
-import MenuLateral from '../components/generic/MenuLateral.vue'
+import TopNavbar from '../components/generic/TopNavbar.vue'
 import { 
   carregarDadosCompletosInstituicao, 
   isParticipantUser, 
@@ -562,7 +552,7 @@ onMounted(async () => {
 /* User Completed Rooms Grid */
 .user-rooms-completed-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
   gap: 16px;
 }
 
@@ -643,7 +633,7 @@ onMounted(async () => {
 /* Intents Grid */
 .intents-distribution-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: 16px;
 }
 
@@ -922,5 +912,52 @@ onMounted(async () => {
 @media (max-width: 680px) {
   .personal-kpis-grid { grid-template-columns: 1fr 1fr; }
   .timeline-card-header { flex-direction: column; align-items: flex-start; }
+  .profile-hero-glass,
+  .glass-dashboard-card {
+    padding: 16px;
+    border-radius: 18px;
+  }
+  .profile-header-content {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .user-avatar-glass {
+    width: 54px;
+    height: 54px;
+    border-radius: 15px;
+  }
+  .welcome-title {
+    font-size: 1.35rem;
+  }
+  .session-timeline-card {
+    padding: 16px;
+    border-radius: 18px;
+  }
+  .t-badges-group {
+    flex-wrap: wrap;
+  }
+  .urc-stats-row {
+    grid-template-columns: 1fr;
+    text-align: left;
+  }
+  .urc-stat {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .modal-overlay {
+    padding: 12px;
+  }
+  .modal-glass-container {
+    border-radius: 20px;
+  }
+  .modal-header,
+  .modal-body {
+    padding: 16px;
+  }
+  .session-meta-grid {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

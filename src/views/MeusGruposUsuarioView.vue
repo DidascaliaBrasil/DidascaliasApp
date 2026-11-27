@@ -4,17 +4,7 @@
   <div class="home-layout">
     <div class="animated-background"></div>
 
-    <MenuLateral 
-      v-if="!isLoading" 
-      :user-data="userData" 
-    />
-
-    <nav class="navbar">
-      <div class="logo-area stagger-in">
-        <img src="../assets/Didas_Logo.png" alt="Didascalias Logo" class="main-logo" />
-        <span class="brand-name notranslate" translate="no">Didascalias</span>
-      </div>
-    </nav>
+    <TopNavbar :user-data="userData" />
 
     <main class="main-content">
       <div v-if="isLoading" class="loading-state stagger-in">
@@ -145,7 +135,7 @@ import { database } from '../firebase'
 import { ref as dbRef, get } from 'firebase/database'
 import { useAuthStore } from '../stores/auth'
 
-import MenuLateral from '../components/generic/MenuLateral.vue' 
+import TopNavbar from '../components/generic/TopNavbar.vue'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -214,6 +204,7 @@ const fetchGrupos = async (userObj) => {
       grupos.value = Object.keys(todosGrupos)
         .map(key => ({ id: key, ...todosGrupos[key] }))
         .filter(g => {
+          if (g.status === 'encerrado') return false
           if (g.participantes && Array.isArray(g.participantes)) {
             return g.participantes.some(p => p.id === userObj.id)
           }
@@ -350,7 +341,7 @@ const fetchGrupos = async (userObj) => {
 /* Cards Grid Glass */
 .cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
   gap: 20px;
 }
 
@@ -608,4 +599,36 @@ const fetchGrupos = async (userObj) => {
 
 .glass-modal-enter-active, .glass-modal-leave-active { transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
 .glass-modal-enter-from, .glass-modal-leave-to { opacity: 0; transform: scale(0.96) translateY(10px); }
+
+@media (max-width: 640px) {
+  .profile-hero-glass {
+    padding: 18px 16px;
+    border-radius: 18px;
+    margin-bottom: 18px;
+  }
+  .profile-header-content {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .user-avatar-glass {
+    width: 54px;
+    height: 54px;
+    border-radius: 15px;
+    font-size: 1.1rem;
+  }
+  .welcome-title {
+    font-size: 1.35rem;
+  }
+  .modal-overlay {
+    padding: 12px;
+  }
+  .modal-glass-container {
+    border-radius: 20px;
+  }
+  .modal-header,
+  .modal-body {
+    padding: 16px 18px;
+  }
+}
 </style>

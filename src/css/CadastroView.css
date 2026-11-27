@@ -237,6 +237,44 @@
 
 /* Ajuste para mobile: Volta a ser 1 coluna */
 @media (max-width: 640px) {
+  .master-layout {
+    align-items: flex-start;
+    min-height: 100dvh;
+    padding: 4.5rem 0.875rem 1.5rem 0.875rem;
+    overflow-y: auto;
+    overflow-x: clip;
+  }
+  .premium-card {
+    max-height: none;
+    overflow: visible;
+    border-radius: 20px;
+  }
+  .auth-panel {
+    padding: 1.5rem 1.25rem;
+    overflow-y: visible;
+  }
+  .logo-showcase {
+    margin-bottom: 1.1rem;
+  }
+  .main-logo {
+    height: 36px;
+  }
+  .brand-name {
+    font-size: 1.25rem;
+  }
+  .auth-header h2 {
+    font-size: 1.3rem;
+  }
+  .auth-header p {
+    font-size: 0.88rem;
+  }
+  .role-option {
+    padding: 0.65rem 0.5rem;
+    font-size: 0.86rem;
+  }
+  .input-box input {
+    font-size: 16px;
+  }
   .form-grid { grid-template-columns: 1fr; }
   .col-span-2 { grid-column: span 1; }
 }

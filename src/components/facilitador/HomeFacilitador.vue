@@ -526,7 +526,7 @@ const fetchGrupos = async () => {
       const gruposData = gruposSnap.val()
       meusGrupos.value = Object.keys(gruposData)
         .map(key => ({ id: key, ...gruposData[key] }))
-        .filter(g => g.facilitadorId === props.userData.id)
+        .filter(g => g.facilitadorId === props.userData.id && g.status !== 'encerrado')
         .sort((a, b) => new Date(b.criadoEm || 0) - new Date(a.criadoEm || 0))
     } else {
       meusGrupos.value = []
@@ -796,12 +796,22 @@ const adicionarParticipante = async (userToAdd) => {
       email: userToAdd.email,
       tipo: userToAdd.tipoCadastro || userToAdd.tipo || 'Usuário'
     }
-    const novaLista = [...(grupoSelecionado.value.participantes || []), novoParticipante]
+    const jaExiste = (grupoSelecionado.value.participantes || []).some(p => p.id === userToAdd.id)
+    const novaLista = jaExiste
+      ? [...(grupoSelecionado.value.participantes || [])]
+      : [...(grupoSelecionado.value.participantes || []), novoParticipante]
     
-    const participantesPath = dbRef(database, `instituicoes/${props.userData.instituicaoId}/grupos/${grupoSelecionado.value.id}/participantes`)
-    await set(participantesPath, novaLista)
+    const grupoRef = dbRef(database, `instituicoes/${props.userData.instituicaoId}/grupos/${grupoSelecionado.value.id}`)
+    await update(grupoRef, {
+      participantes: novaLista,
+      [`exParticipantes/${userToAdd.id}`]: null,
+      atualizadoEm: new Date().toISOString()
+    })
     
     grupoSelecionado.value.participantes = novaLista
+    if (grupoSelecionado.value.exParticipantes && typeof grupoSelecionado.value.exParticipantes === 'object') {
+      delete grupoSelecionado.value.exParticipantes[userToAdd.id]
+    }
     membrosDisponiveis.value = membrosDisponiveis.value.filter(m => m.id !== userToAdd.id)
     
     await fetchGrupos()
@@ -813,18 +823,33 @@ const adicionarParticipante = async (userToAdd) => {
   }
 }
 
-// ----- Remover Membros -----
+// ----- Remover Membros (Preserva histórico em exParticipantes) -----
 const removerParticipante = async (partToRemove) => {
-  if (!confirm(`Tem certeza que deseja remover ${partToRemove.nome} do grupo?`)) return
+  if (!confirm(`Tem certeza que deseja remover ${partToRemove.nome} do grupo? Os resultados VR já realizados serão preservados.`)) return
   
   loadingAction.value = true
   try {
     const novaLista = (grupoSelecionado.value.participantes || []).filter(p => p.id !== partToRemove.id)
+    const exRegistro = {
+      id: partToRemove.id,
+      nome: partToRemove.nome || 'Ex-participante',
+      email: partToRemove.email || '',
+      tipo: partToRemove.tipo || 'Usuário',
+      removidoEm: new Date().toISOString()
+    }
     
-    const participantesPath = dbRef(database, `instituicoes/${props.userData.instituicaoId}/grupos/${grupoSelecionado.value.id}/participantes`)
-    await set(participantesPath, novaLista)
+    const grupoRef = dbRef(database, `instituicoes/${props.userData.instituicaoId}/grupos/${grupoSelecionado.value.id}`)
+    await update(grupoRef, {
+      participantes: novaLista,
+      [`exParticipantes/${partToRemove.id}`]: exRegistro,
+      atualizadoEm: new Date().toISOString()
+    })
     
     grupoSelecionado.value.participantes = novaLista
+    if (!grupoSelecionado.value.exParticipantes || typeof grupoSelecionado.value.exParticipantes !== 'object') {
+      grupoSelecionado.value.exParticipantes = {}
+    }
+    grupoSelecionado.value.exParticipantes[partToRemove.id] = exRegistro
     
     if (adicionandoMembros.value) {
       fetchMembrosDisponiveis()
@@ -839,22 +864,26 @@ const removerParticipante = async (partToRemove) => {
   }
 }
 
-// ----- Excluir Grupo -----
+// ----- Encerrar Grupo (Soft delete preservando resultados VR) -----
 const confirmarExclusaoGrupo = async () => {
-  if (!confirm(`TEM CERTEZA ABSOLUTA que deseja EXCLUIR DEFINITIVAMENTE o grupo "${grupoSelecionado.value.nome}"? Esta ação não pode ser desfeita.`)) {
+  if (!confirm(`Deseja encerrar o grupo "${grupoSelecionado.value.nome}"? Ele sairá da lista de grupos ativos, mas todos os resultados e sessões VR continuarão preservados.`)) {
     return
   }
   
   loadingAction.value = true
   try {
     const grupoPath = dbRef(database, `instituicoes/${props.userData.instituicaoId}/grupos/${grupoSelecionado.value.id}`)
-    await remove(grupoPath)
+    await update(grupoPath, {
+      status: 'encerrado',
+      encerradoEm: new Date().toISOString(),
+      encerradoPor: props.userData.id
+    })
     
     fecharDetalhes()
     await fetchGrupos()
   } catch (error) {
-    console.error("Erro ao excluir grupo:", error)
-    alert("Ocorreu um erro ao excluir o grupo.")
+    console.error("Erro ao encerrar grupo:", error)
+    alert("Ocorreu um erro ao encerrar o grupo.")
   } finally {
     loadingAction.value = false
   }
@@ -1132,7 +1161,7 @@ const confirmarExclusaoGrupo = async () => {
 /* Cards Grid Glass */
 .cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
   gap: 20px;
 }
 
@@ -3429,6 +3458,72 @@ const confirmarExclusaoGrupo = async () => {
 
 .glass-modal-enter-active, .glass-modal-leave-active { transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
 .glass-modal-enter-from, .glass-modal-leave-to { opacity: 0; transform: scale(0.96) translateY(12px); }
+
+@media (max-width: 640px) {
+  .profile-hero-glass {
+    padding: 18px 16px;
+    border-radius: 18px;
+    gap: 16px;
+  }
+  .profile-header-content {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .user-avatar-glass {
+    width: 54px;
+    height: 54px;
+    min-width: 54px;
+    min-height: 54px;
+    border-radius: 15px;
+    font-size: 1.1rem;
+  }
+  .welcome-title {
+    font-size: 1.35rem;
+  }
+  .quick-actions-bar {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .stats-row {
+    gap: 8px;
+    margin-bottom: 22px;
+  }
+  .stat-pill {
+    flex: 1 1 calc(50% - 8px);
+    justify-content: center;
+    padding: 8px 12px;
+  }
+  .section-header {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .side-panel-glass {
+    width: 100vw;
+    max-width: 100vw;
+  }
+  .panel-header-glass {
+    padding: 16px 18px;
+  }
+  .danger-zone-box {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .btn-delete-room-full {
+    justify-content: center;
+  }
+  .modal-overlay,
+  .delete-modal-overlay {
+    padding: 12px;
+  }
+  .modal-glass-container,
+  .delete-modal-box {
+    border-radius: 20px;
+  }
+  .delete-modal-actions {
+    flex-direction: column-reverse;
+  }
+}
 </style>
 
 <style>

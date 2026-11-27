@@ -1,7 +1,7 @@
 <template>
   <div>
-    <!-- Botão Trigger Flutuante Glass -->
-    <button class="menu-trigger" @click="abrirMenu" aria-label="Abrir Menu de Navegação">
+    <!-- Botão Trigger Flutuante Glass (oculto quando hospedado pela TopNavbar) -->
+    <button v-if="!hideTrigger" class="menu-trigger" @click="abrirMenu" aria-label="Abrir Menu de Navegação">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="menu-icon">
         <line x1="4" y1="7" x2="20" y2="7"></line>
         <line x1="4" y1="12" x2="20" y2="12"></line>
@@ -302,6 +302,7 @@ import { auth } from '../../firebase'
 import { signOut } from 'firebase/auth'
 import { useAuthStore } from '../../stores/auth'
 import { useOculosModalStore } from '../../stores/oculosModal'
+import { useInstituicaoHomeStore } from '../../stores/instituicaoHome'
 import LanguageSelector from './LanguageSelector.vue'
 import LinkarOculos from '../instituicao/LinkarOculos.vue'
 import GerenciarOculos from '../instituicao/GerenciarOculos.vue'
@@ -311,6 +312,10 @@ const props = defineProps({
     type: Object,
     required: true,
     default: () => ({})
+  },
+  hideTrigger: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -319,6 +324,7 @@ const emit = defineEmits(['abrir-linkar-oculos', 'abrir-gerenciar-oculos'])
 const router = useRouter()
 const authStore = useAuthStore()
 const oculosModalStore = useOculosModalStore()
+const instituicaoHomeStore = useInstituicaoHomeStore()
 const menuAberto = ref(false)
 
 const instituicaoId = computed(() => {
@@ -381,12 +387,15 @@ const abrirGerenciar = () => {
 const handleLogout = async () => {
   try {
     authStore.clearProfile()
+    instituicaoHomeStore.reset()
     await signOut(auth)
     router.push('/')
   } catch (error) {
     console.error("Erro ao realizar logout:", error)
   }
 }
+
+defineExpose({ abrirMenu, fecharMenu })
 </script>
 
 <style scoped>
@@ -443,7 +452,8 @@ const handleLogout = async () => {
   top: 0;
   left: 0;
   bottom: 0;
-  width: 320px;
+  width: min(320px, 88vw);
+  height: 100dvh;
   background: #ffffff;
   border-right: 1px solid #e2e8f0;
   box-shadow: 16px 0 40px rgba(15, 23, 42, 0.16);
@@ -830,5 +840,11 @@ const handleLogout = async () => {
 }
 .fade-overlay-enter-from, .fade-overlay-leave-to { 
   opacity: 0; 
+}
+
+@media (max-width: 480px) {
+  .menu-lateral {
+    padding: 18px 16px;
+  }
 }
 </style>

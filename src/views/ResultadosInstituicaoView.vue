@@ -4,780 +4,866 @@
   <div class="home-layout">
     <div class="animated-background"></div>
 
-    <MenuLateral 
-      v-if="!isLoading" 
-      :user-data="userData" 
-    />
-
-    <nav class="navbar">
-      <div class="logo-area stagger-in">
-        <img src="../assets/Didas_Logo.png" alt="Didascalias Logo" class="main-logo" />
-        <span class="brand-name notranslate" translate="no">Didascalias</span>
-      </div>
-    </nav>
+    <TopNavbar :user-data="userData" />
 
     <main class="main-content">
-      <!-- Loading State -->
       <div v-if="isLoading" class="loading-state stagger-in">
         <div class="spinner"></div>
-        <p>A carregar relatórios e desempenho VR da instituição...</p>
+        <p>Carregando relatórios e análise de dados VR...</p>
       </div>
 
-      <div v-else class="relatorios-container stagger-in-2">
-        
-        <!-- Hero Header Glass -->
-        <div class="profile-hero-glass">
-          <div class="profile-header-content">
-            <div class="user-avatar-glass notranslate" translate="no">{{ initials }}</div>
-            <div class="welcome-texts">
-              <div class="badge-role-tag">
-                <span class="pulse-dot"></span>
-                <span>Relatórios Institucionais & Analytics VR</span>
+      <div v-else class="analytics-page">
+        <!-- 1. HEADER BENTO + EXPORTAÇÃO CIENTÍFICA -->
+        <header class="bento-header">
+          <div class="bento-header-top">
+            <div class="bento-header-left">
+              <div class="inst-avatar-glass notranslate" translate="no" aria-hidden="true">
+                {{ initials }}
               </div>
-              <h1 class="welcome-title">Desempenho Geral da Instituição</h1>
-              <p class="welcome-subtitle">
-                <span class="notranslate" translate="no">{{ userData.nomeInstituicao || userData.nomeFaculdade || 'Instituição' }}</span> &bull; Gestão unificada de facilitadores, salas de aula VR e estudantes.
-              </p>
+              <div class="header-titles">
+                <span class="role-badge-glass">
+                  <span class="pulse-dot"></span>
+                  <span>Analytics Científico VR</span>
+                </span>
+                <h1 class="inst-welcome-title">Análise de Dados & Desempenho VR</h1>
+                <p class="inst-welcome-sub">
+                  <span class="notranslate" translate="no">
+                    {{ userData.nomeInstituicao || userData.nomeFaculdade || 'Instituição' }}
+                  </span>
+                  &middot; Extraia padrões pedagógicos, ritmo de intervenções e comparativos de cenários.
+                </p>
+              </div>
+            </div>
+
+            <div class="bento-header-actions">
+              <button
+                type="button"
+                class="btn-action-glass"
+                :class="{ 'is-spinning': refreshing }"
+                :disabled="refreshing"
+                @click="atualizarDados"
+                title="Recarregar dados do Firebase"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="icon-svg">
+                  <polyline points="23 4 23 10 17 10"></polyline>
+                  <polyline points="1 20 1 14 7 14"></polyline>
+                  <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                </svg>
+                <span>Atualizar</span>
+              </button>
+
+              <button
+                type="button"
+                class="btn-action-glass"
+                :disabled="metricasFiltradas.sessoesTodas.length === 0"
+                @click="exportarCSV(true)"
+                title="Exportar dataset anonimizado (PART_001, FAC_01) para pesquisa científica e conformidade LGPD"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="icon-svg">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                </svg>
+                <span>CSV Anonimizado</span>
+              </button>
+
+              <button
+                type="button"
+                class="btn-primary-gradient"
+                :disabled="metricasFiltradas.sessoesTodas.length === 0"
+                @click="exportarCSV(false)"
+                title="Exportar relatório completo das sessões filtradas em CSV"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="icon-svg">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                <span>Exportar CSV</span>
+              </button>
             </div>
           </div>
 
-          <!-- Hierarchical Breadcrumb Navigation -->
-          <div class="hierarchy-breadcrumb-bar" v-if="facilitadorFiltroSelecionado || salaFiltroSelecionada">
-            <span class="crumb-label">Filtro Ativo:</span>
-            <button class="crumb-pill" @click="resetarFiltrosHierarquia">
-              🏛️ <span class="notranslate" translate="no">{{ userData.nomeInstituicao || userData.nomeFaculdade || 'Instituição' }}</span>
-            </button>
-            <span class="crumb-sep" v-if="facilitadorFiltroSelecionado">&rsaquo;</span>
-            <button 
-              v-if="facilitadorFiltroSelecionado" 
-              class="crumb-pill active"
-              @click="salaFiltroSelecionada = null"
+          <!-- BARRA DE FILTROS GLOBAIS (CROSS-FILTERING REAL) -->
+          <div class="global-filters-bar">
+            <div class="filter-field">
+              <label for="f-periodo">Período</label>
+              <select id="f-periodo" v-model="filtroPeriodo" class="filter-select">
+                <option value="all">Todo o período</option>
+                <option value="7">Últimos 7 dias</option>
+                <option value="30">Últimos 30 dias</option>
+                <option value="90">Últimos 90 dias</option>
+              </select>
+            </div>
+
+            <div class="filter-field">
+              <label for="f-fac">Facilitador</label>
+              <select id="f-fac" v-model="filtroFacId" class="filter-select">
+                <option value="">Todos os facilitadores</option>
+                <option
+                  v-for="fac in opcoesFacilitadores"
+                  :key="fac.id"
+                  :value="fac.id"
+                  class="notranslate"
+                  translate="no"
+                >
+                  {{ fac.nome }}
+                </option>
+              </select>
+            </div>
+
+            <div class="filter-field">
+              <label for="f-sala">Sala VR</label>
+              <select id="f-sala" v-model="filtroSalaId" class="filter-select">
+                <option value="">Todas as salas</option>
+                <option
+                  v-for="s in opcoesSalas"
+                  :key="s.id"
+                  :value="s.id"
+                  class="notranslate"
+                  translate="no"
+                >
+                  {{ s.roomName }}
+                </option>
+              </select>
+            </div>
+
+            <div class="filter-field">
+              <label for="f-cenario">Perfil do Cenário</label>
+              <select id="f-cenario" v-model="filtroPerfilCenario" class="filter-select">
+                <option value="all">Todos os cenários</option>
+                <option value="TEA + TDAH">TEA + TDAH</option>
+                <option value="Com TEA">Com TEA</option>
+                <option value="Com TDAH">Com TDAH</option>
+                <option value="Padrão">Padrão</option>
+              </select>
+            </div>
+
+            <button
+              v-if="filtroIntentAtivo"
+              type="button"
+              class="active-intent-chip"
+              @click="filtroIntentAtivo = ''"
+              title="Remover filtro de intervenção"
             >
-              👨‍🏫 <span class="notranslate" translate="no">{{ facilitadorFiltroSelecionado.nome }}</span>
+              <span>Ação: <strong>{{ filtroIntentAtivo }}</strong></span>
+              <span aria-hidden="true">&times;</span>
             </button>
-            <span class="crumb-sep" v-if="salaFiltroSelecionada">&rsaquo;</span>
-            <button v-if="salaFiltroSelecionada" class="crumb-pill active">
-              🥽 <span class="notranslate" translate="no">{{ salaFiltroSelecionada.roomName }}</span>
-            </button>
-            <button class="btn-clear-crumb" @click="resetarFiltrosHierarquia">
-              Limpar Filtro &times;
+
+            <button
+              v-if="temFiltroGlobalAtivo"
+              type="button"
+              class="btn-clear-global"
+              @click="limparFiltrosGlobais"
+            >
+              Limpar filtros
             </button>
           </div>
 
-          <!-- Abas de Navegação Analítica -->
-          <div class="analytics-tabs-bar">
-            <button 
-              :class="['analytics-tab-btn', { active: activeTab === 'geral' }]"
-              @click="activeTab = 'geral'"
+          <!-- ABAS PRINCIPAIS -->
+          <nav class="analytics-segmented-nav" role="tablist" aria-label="Seções de análise">
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="activeTab === 'analise'"
+              :class="['seg-nav-btn', { active: activeTab === 'analise' }]"
+              @click="activeTab = 'analise'"
             >
-              <span class="tab-icon">📊</span>
-              <span>1. Visão Geral da Instituição</span>
+              <span>Painel Analítico</span>
             </button>
-            <button 
-              :class="['analytics-tab-btn', { active: activeTab === 'facilitadores' }]"
-              @click="activeTab = 'facilitadores'"
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="activeTab === 'sessoes'"
+              :class="['seg-nav-btn', { active: activeTab === 'sessoes' }]"
+              @click="activeTab = 'sessoes'"
             >
-              <span class="tab-icon">👨‍🏫</span>
-              <span>2. Facilitadores ({{ metricas.facilitadoresList.length }})</span>
+              <span>Explorador de Sessões</span>
+              <span class="seg-count">{{ metricasFiltradas.sessoesTodas.length }}</span>
             </button>
-            <button 
-              :class="['analytics-tab-btn', { active: activeTab === 'salas' }]"
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="activeTab === 'salas'"
+              :class="['seg-nav-btn', { active: activeTab === 'salas' }]"
               @click="activeTab = 'salas'"
             >
-              <span class="tab-icon">🥽</span>
-              <span>3. Salas & Turmas VR ({{ metricas.salas.length }})</span>
+              <span>Salas VR</span>
+              <span class="seg-count">{{ metricasFiltradas.salas.length }}</span>
             </button>
-            <button 
-              :class="['analytics-tab-btn', { active: activeTab === 'alunos' }]"
-              @click="activeTab = 'alunos'"
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="activeTab === 'participantes'"
+              :class="['seg-nav-btn', { active: activeTab === 'participantes' }]"
+              @click="activeTab = 'participantes'"
             >
-              <span class="tab-icon">🎓</span>
-              <span>4. Desempenho dos Alunos ({{ metricas.alunosList.length }})</span>
+              <span>Participantes</span>
+              <span class="seg-count">{{ metricasFiltradas.alunosList.length }}</span>
             </button>
+          </nav>
+        </header>
+
+        <!-- 2. FAIXA DE INSIGHTS EXECUTIVOS AUTOMÁTICOS -->
+        <section v-if="insightsAutomaticos.length > 0" class="insights-strip" aria-label="Síntese analítica">
+          <div v-for="ins in insightsAutomaticos" :key="ins.titulo" class="insight-pill-card">
+            <span class="insight-icon">{{ ins.icon }}</span>
+            <div class="insight-texts">
+              <span class="insight-kicker">{{ ins.titulo }}</span>
+              <span class="insight-value">{{ ins.texto }}</span>
+            </div>
           </div>
-        </div>
+        </section>
+
+        <!-- 3. KPI BENTO GRID -->
+        <section class="kpi-bento-grid" aria-label="Indicadores principais">
+          <div class="kpi-bento-card">
+            <div class="kpi-card-top">
+              <span class="kpi-label">Simulações Concluídas</span>
+              <span class="kpi-icon-box emerald">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                </svg>
+              </span>
+            </div>
+            <span class="kpi-number">{{ metricasFiltradas.kpis.totalSessoes }}</span>
+            <p class="kpi-sub">
+              {{ metricasFiltradas.kpis.totalAlunosParticipantes }}
+              {{ pluralizar(metricasFiltradas.kpis.totalAlunosParticipantes, 'participante único', 'participantes únicos') }}
+              &middot; {{ salasComSessoesCount }} {{ pluralizar(salasComSessoesCount, 'sala ativa', 'salas ativas') }}
+            </p>
+          </div>
+
+          <div class="kpi-bento-card">
+            <div class="kpi-card-top">
+              <span class="kpi-label">Tempo de Imersão</span>
+              <span class="kpi-icon-box purple">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <polyline points="12 6 12 12 16 14"></polyline>
+                </svg>
+              </span>
+            </div>
+            <span class="kpi-number">{{ metricasFiltradas.kpis.tempoTotalFormatado }}</span>
+            <p class="kpi-sub">Média de {{ metricasFiltradas.kpis.tempoMedioFormatado }} por simulação</p>
+          </div>
+
+          <div class="kpi-bento-card">
+            <div class="kpi-card-top">
+              <span class="kpi-label">Intervenções Registradas</span>
+              <span class="kpi-icon-box amber">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                </svg>
+              </span>
+            </div>
+            <span class="kpi-number">{{ metricasFiltradas.kpis.totalIntentsGeral }}</span>
+            <p class="kpi-sub">
+              Ritmo médio de <strong>{{ metricasFiltradas.kpis.acoesPorMinutoMedio }}</strong> ações/min
+            </p>
+          </div>
+
+          <div class="kpi-bento-card">
+            <div class="kpi-card-top">
+              <span class="kpi-label">Manejo Positivo</span>
+              <span class="kpi-icon-box blue">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                </svg>
+              </span>
+            </div>
+            <span class="kpi-number">{{ metricasFiltradas.kpis.indicePositivoPct }}%</span>
+            <p class="kpi-sub">
+              Acolhimento + Mediação &middot; {{ metricasFiltradas.kpis.indiceContencaoPct }}% contenção
+            </p>
+          </div>
+        </section>
 
         <!-- ============================================================ -->
-        <!-- ABA 1: VISÃO GERAL MACRO DA INSTITUIÇÃO (EXECUTIVE)         -->
+        <!-- ABA 1: PAINEL ANALÍTICO                                      -->
         <!-- ============================================================ -->
-        <section v-if="activeTab === 'geral'" class="tab-section-fade">
-          
-          <!-- KPI Cards Grid -->
-          <div class="kpi-cards-grid">
-            <div class="kpi-card glass-card">
-              <div class="kpi-top">
-                <span class="kpi-icon-pill icon-blue">🥽</span>
-                <span class="kpi-badge">Salas</span>
-              </div>
-              <span class="kpi-value">{{ metricas.kpis.totalSalas }}</span>
-              <span class="kpi-title">Salas VR Criadas</span>
-              <span class="kpi-desc">Por {{ metricas.kpis.totalFacilitadores }} facilitador(es) em {{ metricas.kpis.totalGrupos }} turmas</span>
-            </div>
-
-            <div class="kpi-card glass-card">
-              <div class="kpi-top">
-                <span class="kpi-icon-pill icon-green">🎮</span>
-                <span class="kpi-badge">Sessões</span>
-              </div>
-              <span class="kpi-value">{{ metricas.kpis.totalSessoes }}</span>
-              <span class="kpi-title">Sessões Executadas</span>
-              <span class="kpi-desc">{{ metricas.kpis.totalAlunosParticipantes }} aluno(s) únicos concluíram no VR</span>
-            </div>
-
-            <div class="kpi-card glass-card">
-              <div class="kpi-top">
-                <span class="kpi-icon-pill icon-purple">⏱️</span>
-                <span class="kpi-badge">Imersão</span>
-              </div>
-              <span class="kpi-value">{{ metricas.kpis.tempoTotalFormatado }}</span>
-              <span class="kpi-title">Tempo Total no VR</span>
-              <span class="kpi-desc">Média de {{ metricas.kpis.tempoMedioFormatado }} por sessão</span>
-            </div>
-
-            <div class="kpi-card glass-card">
-              <div class="kpi-top">
-                <span class="kpi-icon-pill icon-amber">⚡</span>
-                <span class="kpi-badge">Interações</span>
-              </div>
-              <span class="kpi-value">{{ metricas.kpis.totalIntentsGeral }}</span>
-              <span class="kpi-title">Ações / Intents VR</span>
-              <span class="kpi-desc">Registradas nos óculos de Realidade Virtual</span>
-            </div>
-          </div>
-
-          <!-- GRÁFICOS VISUAIS - GRID 2x2 -->
-          <div class="charts-dashboard-grid" style="margin-top: 24px;">
-            
-            <!-- Gráfico 1: Donut de Ações / Intents VR -->
-            <div class="glass-dashboard-card chart-sub-card">
-              <div class="card-header-flex">
-                <div>
-                  <h3 class="card-header-title">Distribuição de Ações (Intents VR)</h3>
-                  <p class="card-header-subtitle">Frequência e percentual dos comportamentos disparados nas simulações.</p>
+        <Transition name="tab-fade" mode="out-in">
+          <section v-if="activeTab === 'analise'" key="aba-analise" class="tab-content-stack">
+            <div class="charts-bento-grid">
+              <div class="glass-panel">
+                <div class="card-head-flex">
+                  <div>
+                    <h3 class="card-title">Perfil Pedagógico & Intervenções</h3>
+                    <p class="card-sub">Distribuição por dimensão pedagógica e ações mais frequentes.</p>
+                  </div>
+                  <span class="pill-counter">
+                    {{ metricasFiltradas.kpis.totalIntentsGeral }}
+                    {{ pluralizar(metricasFiltradas.kpis.totalIntentsGeral, 'ação', 'ações') }}
+                  </span>
                 </div>
-                <span class="total-pill">{{ metricas.kpis.totalIntentsGeral }} ações totais</span>
+                <IntentsDonutChart
+                  :items="metricasFiltradas.intentsGlobaisList"
+                  :categorias="metricasFiltradas.categoriasGlobais"
+                  :total="metricasFiltradas.kpis.totalIntentsGeral"
+                  :selected-intent="filtroIntentAtivo"
+                  @select-intent="toggleFiltroIntent"
+                />
               </div>
 
-              <IntentsDonutChart 
-                :items="metricas.intentsGlobaisList" 
-                :total="metricas.kpis.totalIntentsGeral"
-              />
-            </div>
-
-            <!-- Gráfico 2: Comparativo de Facilitadores -->
-            <div class="glass-dashboard-card chart-sub-card">
-              <div class="card-header-flex">
-                <div>
-                  <h3 class="card-header-title">Desempenho por Facilitador</h3>
-                  <p class="card-header-subtitle">Comparativo de sessões, salas e tempo conduzido por cada orientador.</p>
+              <div class="glass-panel">
+                <div class="card-head-flex">
+                  <div>
+                    <h3 class="card-title">Evolução Temporal</h3>
+                    <p class="card-sub">Volume diário de simulações, intervenções e tempo em VR.</p>
+                  </div>
+                  <span class="pill-counter">
+                    {{ metricasFiltradas.kpis.totalSessoes }}
+                    {{ pluralizar(metricasFiltradas.kpis.totalSessoes, 'sessão', 'sessões') }}
+                  </span>
                 </div>
-                <span class="total-pill">{{ metricas.facilitadoresList.length }} facilitadores</span>
+                <TimelineActivityChart :series="metricasFiltradas.timelineSeries" />
               </div>
 
-              <FacilitatorsBarChart 
-                :facilitadores="metricas.facilitadoresList"
-                @select-facilitador="explorarFacilitador"
-              />
-            </div>
-
-            <!-- Gráfico 3: Linha do Tempo / Atividade Temporal -->
-            <div class="glass-dashboard-card chart-sub-card">
-              <div class="card-header-flex">
-                <div>
-                  <h3 class="card-header-title">Volume de Simulações no Tempo</h3>
-                  <p class="card-header-subtitle">Histórico e frequência temporal de sessões executadas na instituição.</p>
+              <div class="glass-panel">
+                <div class="card-head-flex">
+                  <div>
+                    <h3 class="card-title">Desempenho por Facilitador</h3>
+                    <p class="card-sub">Clique em um facilitador para filtrar todo o painel.</p>
+                  </div>
+                  <span class="pill-counter">
+                    {{ metricasFiltradas.facilitadoresList.length }}
+                    {{ pluralizar(metricasFiltradas.facilitadoresList.length, 'facilitador', 'facilitadores') }}
+                  </span>
                 </div>
-                <span class="total-pill">{{ metricas.kpis.totalSessoes }} sessões</span>
+                <FacilitatorsBarChart
+                  :facilitadores="metricasFiltradas.facilitadoresList"
+                  :selected-id="filtroFacId"
+                  @select-facilitador="toggleFiltroFacilitador"
+                />
               </div>
 
-              <TimelineActivityChart 
-                :series="metricas.timelineSeries"
-              />
-            </div>
-
-            <!-- Gráfico 4: Taxa de Engajamento e Conclusão das Turmas -->
-            <div class="glass-dashboard-card chart-sub-card">
-              <div class="card-header-flex">
-                <div>
-                  <h3 class="card-header-title">Taxa de Conclusão por Sala VR</h3>
-                  <p class="card-header-subtitle">Percentual de alunos vinculados que já finalizaram a simulação.</p>
+              <div class="glass-panel">
+                <div class="card-head-flex">
+                  <div>
+                    <h3 class="card-title">Taxa de Conclusão por Sala VR</h3>
+                    <p class="card-sub">Proporção de participantes vinculados que concluíram a simulação.</p>
+                  </div>
+                  <span class="pill-counter">
+                    {{ metricasFiltradas.salas.length }}
+                    {{ pluralizar(metricasFiltradas.salas.length, 'sala', 'salas') }}
+                  </span>
                 </div>
-                <span class="total-pill">{{ metricas.salas.length }} salas</span>
-              </div>
-
-              <RoomEngagementProgress 
-                :salas="metricas.salas"
-                @select-sala="abrirModalSala"
-              />
-            </div>
-
-          </div>
-
-          <!-- Histórico Geral de Sessões VR Realizadas (Formato Cards Feed Responsivo) -->
-          <div class="glass-dashboard-card" style="margin-top: 24px;">
-            <div class="card-header-flex">
-              <div>
-                <h3 class="card-header-title">Histórico Geral de Sessões VR Realizadas</h3>
-                <p class="card-header-subtitle">Registro cronológico de todas as simulações executadas pelos estudantes nos óculos.</p>
-              </div>
-              <div class="table-search-inline">
-                <input 
-                  type="text" 
-                  v-model="filtroSessoesTexto" 
-                  placeholder="Pesquisar por aluno, sala ou facilitador..." 
-                  class="table-search-input"
+                <RoomEngagementProgress
+                  :salas="metricasFiltradas.salas"
+                  @select-sala="abrirModalSala"
                 />
               </div>
             </div>
 
-            <!-- Grid de Cards de Sessões VR (Zero Scroll Horizontal, 100% Responsivo) -->
-            <div v-if="sessoesFiltradasGeral.length > 0" class="sessions-feed-container">
-              <div class="sessions-cards-grid">
-                <div 
-                  v-for="sessao in sessoesFiltradasGeral.slice(0, limiteSessoes)" 
+            <!-- Comparativo por Perfil de Cenário (TEA / TDAH / Padrão) -->
+            <div v-if="metricasFiltradas.comparativoCenarios.length > 0" class="glass-panel">
+              <div class="card-head-flex">
+                <div>
+                  <h3 class="card-title">Comparativo por Perfil de Cenário (TEA & TDAH)</h3>
+                  <p class="card-sub">
+                    Compare duração média, densidade de intervenções e manejo positivo conforme a composição da turma virtual.
+                  </p>
+                </div>
+                <span class="pill-counter">
+                  {{ metricasFiltradas.comparativoCenarios.length }}
+                  {{ pluralizar(metricasFiltradas.comparativoCenarios.length, 'perfil', 'perfis') }}
+                </span>
+              </div>
+
+              <div class="scenarios-compare-grid">
+                <div
+                  v-for="cen in metricasFiltradas.comparativoCenarios"
+                  :key="cen.perfil"
+                  class="scenario-compare-card"
+                >
+                  <div class="sc-head">
+                    <span :class="['sc-badge', getClassePerfilCenario(cen.perfil)]">{{ cen.perfil }}</span>
+                    <span class="sc-sessions">
+                      {{ cen.totalSessoes }} {{ pluralizar(cen.totalSessoes, 'sessão', 'sessões') }}
+                    </span>
+                  </div>
+
+                  <div class="sc-metrics-grid">
+                    <div class="sc-metric">
+                      <strong>{{ cen.tempoMedioFormatado }}</strong>
+                      <span>Tempo médio</span>
+                    </div>
+                    <div class="sc-metric">
+                      <strong>{{ cen.mediaAcoesPorSessao }}</strong>
+                      <span>Ações / sessão</span>
+                    </div>
+                    <div class="sc-metric">
+                      <strong>{{ cen.acoesPorMinuto }}/min</strong>
+                      <span>Ritmo médio</span>
+                    </div>
+                    <div class="sc-metric">
+                      <strong class="positive-pct">{{ cen.indicePositivoPct }}%</strong>
+                      <span>Manejo positivo</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ============================================================ -->
+          <!-- ABA 2: EXPLORADOR DE SESSÕES                                 -->
+          <!-- ============================================================ -->
+          <section v-else-if="activeTab === 'sessoes'" key="aba-sessoes" class="tab-content-stack">
+            <div class="glass-panel">
+              <div class="panel-toolbar">
+                <div>
+                  <h3 class="card-title">Explorador de Sessões VR</h3>
+                  <p class="card-sub">Clique em qualquer sessão para inspecionar o perfil pedagógico e todas as ações.</p>
+                </div>
+                <div class="toolbar-right-filters">
+                  <select v-model="ordemSessoes" class="filter-select-sm" aria-label="Ordenar sessões">
+                    <option value="recentes">Mais recentes</option>
+                    <option value="duracao">Maior duração</option>
+                    <option value="acoes">Mais intervenções</option>
+                    <option value="ritmo">Maior ritmo (ações/min)</option>
+                  </select>
+
+                  <div class="search-input-wrap">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="search-svg">
+                      <circle cx="11" cy="11" r="8"></circle>
+                      <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input
+                      v-model="buscaSessoes"
+                      type="text"
+                      placeholder="Buscar por participante, sala, facilitador ou ação..."
+                      class="search-input-glass"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div v-if="sessoesPaginadas.length > 0" class="compact-rows-list">
+                <button
+                  v-for="sessao in sessoesPaginadas"
                   :key="sessao.id"
-                  class="session-feed-card"
+                  type="button"
+                  class="compact-session-row"
                   @click="abrirModalSessao(sessao)"
                 >
-                  <!-- Card Header: Aluno + Tempo -->
-                  <div class="s-card-header">
-                    <div class="s-card-user">
-                      <div class="s-card-avatar">{{ sessao.alunoAvatar }}</div>
-                      <div class="s-card-user-info">
-                        <span class="s-card-name" :title="sessao.alunoNome">{{ sessao.alunoNome }}</span>
-                        <span class="s-card-email" v-if="sessao.alunoEmail">{{ sessao.alunoEmail }}</span>
-                      </div>
-                    </div>
-                    <span class="s-card-duration">⏱️ {{ sessao.duracaoFormatada }}</span>
-                  </div>
-
-                  <!-- Card Context: Sala & Orientador -->
-                  <div class="s-card-meta">
-                    <div class="s-meta-item">
-                      <span class="s-meta-icon">🥽</span>
-                      <span class="s-meta-label">Sala:</span>
-                      <span class="s-meta-val" :title="sessao.salaNome">{{ sessao.salaNome }}</span>
-                    </div>
-                    <div class="s-meta-item">
-                      <span class="s-meta-icon">👨‍🏫</span>
-                      <span class="s-meta-label">Orientador:</span>
-                      <span class="s-meta-val" :title="sessao.facilitadorNome">{{ sessao.facilitadorNome }}</span>
-                    </div>
-                    <div class="s-meta-item">
-                      <span class="s-meta-icon">📅</span>
-                      <span class="s-meta-val date-highlight">{{ formatarData(sessao.dataInicio) }}</span>
+                  <div class="sess-col-user">
+                    <div class="row-avatar-sm notranslate" translate="no">{{ sessao.alunoAvatar }}</div>
+                    <div class="row-text-stack">
+                      <span class="row-primary-txt notranslate" translate="no">{{ sessao.alunoNome }}</span>
+                      <span class="row-secondary-txt">
+                        <span class="notranslate" translate="no">{{ sessao.salaNome }}</span>
+                        &middot;
+                        <span class="notranslate" translate="no">{{ sessao.facilitadorNome }}</span>
+                      </span>
                     </div>
                   </div>
 
-                  <!-- Card Action Badges (Intents) -->
-                  <div class="s-card-intents">
-                    <div v-if="sessao.intentsArray.length > 0" class="s-intents-wrap">
-                      <span 
-                        v-for="int in sessao.intentsArray.slice(0, 3)" 
-                        :key="int.label" 
-                        class="s-intent-pill"
+                  <div class="sess-col-scenario">
+                    <span :class="['sc-badge-sm', getClassePerfilCenario(sessao.perfilCenario)]">
+                      {{ sessao.perfilCenario }}
+                    </span>
+                    <span
+                      v-if="sessao.categoriaPredominante"
+                      class="cat-pred-pill"
+                      :style="{
+                        backgroundColor: sessao.categoriaPredominante.bg,
+                        color: sessao.categoriaPredominante.color
+                      }"
+                    >
+                      {{ sessao.categoriaPredominante.shortLabel }}
+                    </span>
+                  </div>
+
+                  <div class="sess-col-intents">
+                    <template v-if="sessao.intentsArray.length > 0">
+                      <span
+                        v-for="int in sessao.intentsArray.slice(0, 2)"
+                        :key="int.label"
+                        class="mini-intent-pill"
                         :style="{ backgroundColor: int.bg, color: int.color, borderColor: int.color + '40' }"
                       >
                         {{ int.icon }} {{ int.label }}: <strong>{{ int.quantidade }}x</strong>
                       </span>
-                      <span v-if="sessao.intentsArray.length > 3" class="s-more-intents">
-                        +{{ sessao.intentsArray.length - 3 }}
+                      <span v-if="sessao.intentsArray.length > 2" class="more-intents-tag">
+                        +{{ sessao.intentsArray.length - 2 }}
                       </span>
-                    </div>
-                    <span v-else class="s-no-intents">🎮 Simulação concluída sem ações registradas</span>
+                    </template>
+                    <span v-else class="no-intents-muted">Sem intervenções</span>
                   </div>
 
-                  <!-- Card Footer Button -->
-                  <div class="s-card-footer">
-                    <button class="btn-s-details">
-                      <span>Ver Detalhes da Simulação</span>
-                      <span>&rarr;</span>
-                    </button>
+                  <div class="sess-col-meta">
+                    <span class="duration-pill">⏱️ {{ sessao.duracaoFormatada }}</span>
+                    <span class="rate-pill">{{ sessao.acoesPorMinuto }}/min</span>
+                    <span class="date-muted">{{ formatarData(sessao.dataInicio) }}</span>
+                    <span class="row-arrow">&rarr;</span>
                   </div>
-                </div>
-              </div>
-
-              <!-- Pagination / Load more -->
-              <div v-if="sessoesFiltradasGeral.length > limiteSessoes" class="load-more-sessoes-wrap">
-                <button class="btn-load-more" @click="limiteSessoes += 9">
-                  <span>Carregar Mais Sessões (+9)</span>
-                  <span class="load-more-badge">{{ sessoesFiltradasGeral.length - limiteSessoes }} restantes</span>
                 </button>
               </div>
-            </div>
 
-            <div v-else class="empty-state-glass">
-              <span class="empty-emoji">🎮</span>
-              <p>Nenhuma sessão encontrada com os critérios de busca atuais.</p>
-            </div>
-          </div>
-
-        </section>
-
-        <!-- ============================================================ -->
-        <!-- ABA 2: DESEMPENHO POR FACILITADOR                           -->
-        <!-- ============================================================ -->
-        <section v-if="activeTab === 'facilitadores'" class="tab-section-fade">
-          
-          <div class="section-top-bar">
-            <div class="section-title-group">
-              <h3 class="section-title">Facilitadores da Instituição</h3>
-              <p class="section-hint">Selecione um facilitador para explorar suas turmas, salas configuradas e métricas comportamentais.</p>
-            </div>
-            <div class="search-box-glass">
-              <span class="search-icon-glass">🔍</span>
-              <input 
-                type="text" 
-                v-model="filtroFacilitador" 
-                placeholder="Pesquisar facilitador por nome ou e-mail..." 
-                class="search-input-field" 
-              />
-            </div>
-          </div>
-
-          <!-- Facilitador Selecionado Focado (se houver) -->
-          <div v-if="facilitadorFiltroSelecionado" class="focused-facilitator-banner glass-card">
-            <div class="focused-fac-header">
-              <div class="focused-fac-left">
-                <div class="focused-avatar notranslate" translate="no">
-                  {{ (facilitadorFiltroSelecionado.nome || 'F').charAt(0).toUpperCase() }}
-                </div>
-                <div>
-                  <span class="fac-tag-badge">FACILITADOR SELECIONADO</span>
-                  <h3 class="focused-fac-name notranslate" translate="no">{{ facilitadorFiltroSelecionado.nome }}</h3>
-                  <span class="focused-fac-email notranslate" translate="no">{{ facilitadorFiltroSelecionado.email }}</span>
-                </div>
-              </div>
-              <button class="btn-clear-selection" @click="facilitadorFiltroSelecionado = null">
-                Ver Todos os Facilitadores &times;
-              </button>
-            </div>
-
-            <div class="focused-fac-kpis-grid">
-              <div class="f-kpi-item">
-                <span class="f-kpi-val">{{ facilitadorFiltroSelecionado.salasCriadas }}</span>
-                <span class="f-kpi-lbl">Salas VR</span>
-              </div>
-              <div class="f-kpi-item">
-                <span class="f-kpi-val">{{ facilitadorFiltroSelecionado.sessoesExecutadas }}</span>
-                <span class="f-kpi-lbl">Sessões Concluídas</span>
-              </div>
-              <div class="f-kpi-item">
-                <span class="f-kpi-val">{{ facilitadorFiltroSelecionado.tempoTotalFormatado }}</span>
-                <span class="f-kpi-lbl">Tempo Total em VR</span>
-              </div>
-              <div class="f-kpi-item">
-                <span class="f-kpi-val">{{ facilitadorFiltroSelecionado.totalIntents }}</span>
-                <span class="f-kpi-lbl">Ações Totais</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Grid de Facilitadores -->
-          <div class="facilitadores-grid">
-            <div 
-              v-for="fac in facilitadoresFiltrados" 
-              :key="fac.id" 
-              :class="['glass-card', 'facilitador-stat-card', { 'is-active-card': facilitadorFiltroSelecionado?.id === fac.id }]"
-            >
-              <div class="fac-card-header">
-                <div class="fac-avatar notranslate" translate="no">
-                  {{ (fac.nome || 'F').charAt(0).toUpperCase() }}
-                </div>
-                <div class="fac-meta">
-                  <h4 class="fac-name notranslate" translate="no">{{ fac.nome }}</h4>
-                  <span class="fac-email notranslate" translate="no" v-if="fac.email">{{ fac.email }}</span>
-                  <span class="fac-id-badge notranslate" translate="no">ID: {{ (fac.id || '').substring(0, 8) }}</span>
-                </div>
+              <div v-else class="empty-workspace">
+                <span>🎮</span>
+                <p>Nenhuma simulação encontrada com os critérios selecionados.</p>
               </div>
 
-              <div class="fac-metrics-row">
-                <div class="fac-metric-box">
-                  <span class="f-val">{{ fac.salasCriadas }}</span>
-                  <span class="f-lbl">Salas</span>
-                </div>
-                <div class="fac-metric-box">
-                  <span class="f-val">{{ fac.sessoesExecutadas }}</span>
-                  <span class="f-lbl">Sessões</span>
-                </div>
-                <div class="fac-metric-box">
-                  <span class="f-val">{{ fac.tempoTotalFormatado }}</span>
-                  <span class="f-lbl">Tempo VR</span>
-                </div>
-                <div class="fac-metric-box">
-                  <span class="f-val">{{ fac.totalIntents }}</span>
-                  <span class="f-lbl">Ações</span>
-                </div>
-              </div>
-
-              <!-- Lista de Salas do Facilitador -->
-              <div class="fac-rooms-list" v-if="fac.salas.length > 0">
-                <span class="fac-rooms-title">Salas Criadas ({{ fac.salas.length }}):</span>
-                <div class="rooms-chips-wrap">
-                  <button 
-                    v-for="s in fac.salas" 
-                    :key="s.id" 
-                    class="room-chip-btn"
-                    @click="abrirModalSala(s)"
+              <footer v-if="sessoesBuscadas.length > 0" class="pagination-bar">
+                <span class="pagination-info">
+                  Mostrando <strong>{{ faixaSessoes.inicio }}–{{ faixaSessoes.fim }}</strong> de
+                  <strong>{{ sessoesBuscadas.length }}</strong>
+                  {{ pluralizar(sessoesBuscadas.length, 'sessão', 'sessões') }}
+                </span>
+                <div v-if="totalPaginasSessoes > 1" class="pagination-btns">
+                  <button type="button" class="pg-btn" :disabled="paginaSessoes === 1" @click="paginaSessoes--">
+                    &lsaquo; Anterior
+                  </button>
+                  <span class="pg-status">{{ paginaSessoes }} / {{ totalPaginasSessoes }}</span>
+                  <button
+                    type="button"
+                    class="pg-btn"
+                    :disabled="paginaSessoes === totalPaginasSessoes"
+                    @click="paginaSessoes++"
                   >
-                    🥽 <span class="notranslate" translate="no">{{ s.roomName }}</span> ({{ s.totalSessoes }} sessões)
+                    Próxima &rsaquo;
                   </button>
                 </div>
-              </div>
-              <div v-else class="fac-no-rooms">
-                <span>Nenhuma sala configurada por este facilitador ainda.</span>
+              </footer>
+            </div>
+          </section>
+
+          <!-- ============================================================ -->
+          <!-- ABA 3: SALAS VR                                              -->
+          <!-- ============================================================ -->
+          <section v-else-if="activeTab === 'salas'" key="aba-salas" class="tab-content-stack">
+            <div class="glass-panel">
+              <div class="panel-toolbar">
+                <div>
+                  <h3 class="card-title">Salas de Aula VR & Turmas</h3>
+                  <p class="card-sub">Configuração 3D, composição TEA/TDAH e conclusão por ambiente virtual.</p>
+                </div>
+                <div class="toolbar-right-filters">
+                  <div class="filter-chips-bar">
+                    <button
+                      type="button"
+                      :class="['f-chip', { active: filtroSalaStatus === 'todas' }]"
+                      @click="filtroSalaStatus = 'todas'"
+                    >
+                      Todas ({{ metricasFiltradas.salas.length }})
+                    </button>
+                    <button
+                      type="button"
+                      :class="['f-chip', { active: filtroSalaStatus === 'com-sessoes' }]"
+                      @click="filtroSalaStatus = 'com-sessoes'"
+                    >
+                      Com sessões ({{ salasComSessoesCount }})
+                    </button>
+                    <button
+                      type="button"
+                      :class="['f-chip', { active: filtroSalaStatus === 'sem-sessoes' }]"
+                      @click="filtroSalaStatus = 'sem-sessoes'"
+                    >
+                      Sem sessões ({{ metricasFiltradas.salas.length - salasComSessoesCount }})
+                    </button>
+                  </div>
+
+                  <div class="search-input-wrap">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="search-svg">
+                      <circle cx="11" cy="11" r="8"></circle>
+                      <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input
+                      v-model="buscaSala"
+                      type="text"
+                      placeholder="Buscar sala, turma ou facilitador..."
+                      class="search-input-glass"
+                    />
+                  </div>
+                </div>
               </div>
 
-              <!-- Ação de Filtragem / Foco -->
-              <div class="fac-card-footer">
-                <button 
-                  class="btn-fac-drill" 
-                  @click="explorarFacilitador(fac)"
+              <div v-if="salasPaginadas.length > 0" class="salas-compact-grid">
+                <article v-for="sala in salasPaginadas" :key="sala.id" class="sala-compact-card">
+                  <div class="sala-c-head">
+                    <div class="sala-c-titles">
+                      <div class="sala-c-badges">
+                        <span class="badge-target">
+                          {{ sala.targetType === 'grupo' ? '👥 Turma: ' : '👤 Individual: ' }}
+                          <strong class="notranslate" translate="no">{{ sala.nomeAlvo }}</strong>
+                        </span>
+                        <span :class="['sc-badge-sm', getClassePerfilCenario(sala.perfilCenario)]">
+                          {{ sala.perfilCenario }}
+                        </span>
+                        <span v-if="sala.grupoEncerrado" class="badge-archived">Grupo encerrado</span>
+                      </div>
+                      <h4 class="sala-c-name notranslate" translate="no" :title="sala.roomName">{{ sala.roomName }}</h4>
+                      <span class="sala-c-meta">
+                        Orientador: <strong class="notranslate" translate="no">{{ sala.facilitadorNome }}</strong>
+                        &middot; {{ getShapeName(sala.shape) }} ({{ sala.numDesks || 0 }} mesas)
+                      </span>
+                    </div>
+
+                    <div class="sala-c-pct-box">
+                      <span class="sala-c-pct">{{ sala.taxaConclusao || 0 }}%</span>
+                      <span class="sala-c-pct-lbl">conclusão</span>
+                    </div>
+                  </div>
+
+                  <div class="sala-c-progress-track">
+                    <div class="sala-c-progress-fill" :style="{ width: `${sala.taxaConclusao || 0}%` }"></div>
+                  </div>
+
+                  <div class="fac-mini-kpis">
+                    <div class="mini-kpi">
+                      <strong>{{ sala.totalSessoes }}</strong>
+                      <span>{{ pluralizar(sala.totalSessoes, 'Sessão', 'Sessões') }}</span>
+                    </div>
+                    <div class="mini-kpi">
+                      <strong>{{ sala.tempoTotalFormatado }}</strong>
+                      <span>Tempo</span>
+                    </div>
+                    <div class="mini-kpi">
+                      <strong>{{ sala.totalIntentsSala }}</strong>
+                      <span>{{ pluralizar(sala.totalIntentsSala, 'Ação', 'Ações') }}</span>
+                    </div>
+                    <div class="mini-kpi">
+                      <strong>{{ sala.participantesUnicosIds.length }}/{{ sala.alunosVinculados.length }}</strong>
+                      <span>Concluíram</span>
+                    </div>
+                  </div>
+
+                  <div class="sala-c-chips-summary">
+                    <span v-if="sala.qtdAlunosVR > 0" class="summary-chip">
+                      🥽 {{ sala.qtdAlunosVR }} {{ pluralizar(sala.qtdAlunosVR, 'aluno virtual', 'alunos virtuais') }}
+                      <template v-if="sala.qtdTEA > 0"> &middot; 🧩 {{ sala.qtdTEA }} TEA</template>
+                      <template v-if="sala.qtdTDAH > 0"> &middot; ⚡ {{ sala.qtdTDAH }} TDAH</template>
+                    </span>
+                    <span v-if="sala.criadoEm" class="summary-chip">
+                      📅 {{ formatarData(sala.criadoEm, 'data') }}
+                    </span>
+                  </div>
+
+                  <button type="button" class="btn-card-action" @click="abrirModalSala(sala)">
+                    <span>
+                      Ver detalhes e {{ sala.totalSessoes }} {{ pluralizar(sala.totalSessoes, 'sessão', 'sessões') }}
+                    </span>
+                    <span>&rarr;</span>
+                  </button>
+                </article>
+              </div>
+
+              <div v-else class="empty-workspace">
+                <span>🥽</span>
+                <p>Nenhuma sala encontrada com os filtros selecionados.</p>
+              </div>
+
+              <footer v-if="salasBuscadas.length > 0" class="pagination-bar">
+                <span class="pagination-info">
+                  Mostrando <strong>{{ faixaSalas.inicio }}–{{ faixaSalas.fim }}</strong> de
+                  <strong>{{ salasBuscadas.length }}</strong>
+                  {{ pluralizar(salasBuscadas.length, 'sala', 'salas') }}
+                </span>
+                <div v-if="totalPaginasSalas > 1" class="pagination-btns">
+                  <button type="button" class="pg-btn" :disabled="paginaSalas === 1" @click="paginaSalas--">
+                    &lsaquo; Anterior
+                  </button>
+                  <span class="pg-status">{{ paginaSalas }} / {{ totalPaginasSalas }}</span>
+                  <button type="button" class="pg-btn" :disabled="paginaSalas === totalPaginasSalas" @click="paginaSalas++">
+                    Próxima &rsaquo;
+                  </button>
+                </div>
+              </footer>
+            </div>
+          </section>
+
+          <!-- ============================================================ -->
+          <!-- ABA 4: PARTICIPANTES                                         -->
+          <!-- ============================================================ -->
+          <section v-else key="aba-participantes" class="tab-content-stack">
+            <div class="glass-panel">
+              <div class="panel-toolbar">
+                <div>
+                  <h3 class="card-title">Desempenho por Participante</h3>
+                  <p class="card-sub">Métricas individuais, perfil pedagógico e histórico de simulações.</p>
+                </div>
+                <div class="toolbar-right-filters">
+                  <div class="filter-chips-bar">
+                    <button
+                      type="button"
+                      :class="['f-chip', { active: filtroAlunoStatus === 'com-sessoes' }]"
+                      @click="filtroAlunoStatus = 'com-sessoes'"
+                    >
+                      Com sessões ({{ alunosComSessoesCount }})
+                    </button>
+                    <button
+                      type="button"
+                      :class="['f-chip', { active: filtroAlunoStatus === 'todos' }]"
+                      @click="filtroAlunoStatus = 'todos'"
+                    >
+                      Todos ({{ metricasFiltradas.alunosList.length }})
+                    </button>
+                    <button
+                      type="button"
+                      :class="['f-chip', { active: filtroAlunoStatus === 'sem-sessoes' }]"
+                      @click="filtroAlunoStatus = 'sem-sessoes'"
+                    >
+                      Sem sessões ({{ metricasFiltradas.alunosList.length - alunosComSessoesCount }})
+                    </button>
+                  </div>
+
+                  <select v-model="ordemAlunos" class="filter-select-sm" aria-label="Ordenar participantes">
+                    <option value="sessoes">Mais sessões</option>
+                    <option value="tempo">Maior tempo</option>
+                    <option value="acoes">Mais intervenções</option>
+                  </select>
+
+                  <div class="search-input-wrap">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="search-svg">
+                      <circle cx="11" cy="11" r="8"></circle>
+                      <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input
+                      v-model="buscaAluno"
+                      type="text"
+                      placeholder="Buscar por nome ou e-mail..."
+                      class="search-input-glass"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div v-if="alunosPaginados.length > 0" class="compact-rows-list">
+                <div
+                  v-for="aluno in alunosPaginados"
+                  :key="aluno.id"
+                  :class="['compact-student-row', { 'is-clickable': aluno.sessoes.length > 0 }]"
+                  :tabindex="aluno.sessoes.length > 0 ? 0 : undefined"
+                  @click="aluno.sessoes.length > 0 && abrirModalAluno(aluno)"
+                  @keydown.enter="aluno.sessoes.length > 0 && abrirModalAluno(aluno)"
                 >
-                  <span>Explorar Salas e Turmas deste Facilitador</span>
-                  <span>&rarr;</span>
-                </button>
-              </div>
-            </div>
-
-            <div v-if="facilitadoresFiltrados.length === 0" class="empty-state-glass" style="grid-column: 1 / -1;">
-              <span class="empty-emoji">🔍</span>
-              <p>Nenhum facilitador encontrado com o filtro pesquisado.</p>
-            </div>
-          </div>
-
-        </section>
-
-        <!-- ============================================================ -->
-        <!-- ABA 3: DESEMPENHO POR SALA DE AULA VR & TURMAS              -->
-        <!-- ============================================================ -->
-        <section v-if="activeTab === 'salas'" class="tab-section-fade">
-          
-          <div class="section-top-bar">
-            <div class="section-title-group">
-              <h3 class="section-title">Salas de Aula Virtuais & Turmas</h3>
-              <p class="section-hint">Configurações geométricas 3D, alunos matriculados e desempenho de cada ambiente VR.</p>
-            </div>
-            <div class="search-box-glass">
-              <span class="search-icon-glass">🔍</span>
-              <input 
-                type="text" 
-                v-model="filtroSala" 
-                placeholder="Pesquisar por nome da sala, turma ou facilitador..." 
-                class="search-input-field" 
-              />
-            </div>
-          </div>
-
-          <div class="salas-detailed-grid">
-            <div 
-              v-for="sala in salasFiltradas" 
-              :key="sala.id" 
-              class="glass-card sala-detailed-card"
-            >
-              <!-- Topo do Card da Sala -->
-              <div class="sala-det-header">
-                <div class="sala-det-info">
-                  <div class="sala-tag-row">
-                    <span class="premium-badge-vr">🥽 SALA VR</span>
-                    <span class="premium-badge-target">
-                      {{ sala.targetType === 'grupo' ? '👥 Turma: ' : '👤 Aluno: ' }}<span class="notranslate" translate="no">{{ sala.nomeAlvo }}</span>
-                    </span>
-                    <span class="premium-badge-fac">👨‍🏫 Orientador: <span class="notranslate" translate="no">{{ sala.facilitadorNome }}</span></span>
+                  <div class="sess-col-user">
+                    <div class="row-avatar-sm notranslate" translate="no">
+                      {{ (aluno.nome || 'P').charAt(0).toUpperCase() }}
+                    </div>
+                    <div class="row-text-stack">
+                      <span class="row-primary-txt notranslate" translate="no">{{ aluno.nome }}</span>
+                      <span class="row-secondary-txt notranslate" translate="no">
+                        {{ aluno.email || `ID: ${(aluno.id || '').substring(0, 8)}` }}
+                      </span>
+                    </div>
                   </div>
-                  <h4 class="sala-det-title notranslate" translate="no">{{ sala.roomName }}</h4>
-                  <span class="sala-date">📅 Criada em: {{ formatarData(sala.criadoEm, 'data') }}</span>
-                </div>
 
-                <div class="sala-quick-kpi">
-                  <span class="kpi-num">{{ sala.totalSessoes }}</span>
-                  <span class="kpi-lbl">Sessões</span>
+                  <div class="student-metrics-inline">
+                    <span class="st-kpi-pill">
+                      <strong>{{ aluno.totalSessoes }}</strong> {{ pluralizar(aluno.totalSessoes, 'sessão', 'sessões') }}
+                    </span>
+                    <span class="st-kpi-pill"><strong>{{ aluno.tempoTotalFormatado }}</strong></span>
+                    <span class="st-kpi-pill">
+                      <strong>{{ aluno.acoesPorMinutoMedio }}</strong>/min
+                    </span>
+                  </div>
+
+                  <div class="student-profile-bar-col">
+                    <div
+                      v-if="aluno.totalIntents > 0"
+                      class="mini-stacked-profile"
+                      :title="aluno.categoriasResumo.filter(c => c.quantidade > 0).map(c => `${c.shortLabel}: ${c.percentual}%`).join(' | ')"
+                    >
+                      <div
+                        v-for="cat in aluno.categoriasResumo.filter(c => c.quantidade > 0)"
+                        :key="cat.id"
+                        class="mini-stack-seg"
+                        :style="{ width: `${cat.percentual}%`, backgroundColor: cat.color }"
+                      ></div>
+                    </div>
+                    <span v-else class="no-intents-muted">Sem ações registradas</span>
+                  </div>
+
+                  <div class="student-action-col">
+                    <button
+                      v-if="aluno.sessoes.length > 0"
+                      type="button"
+                      class="btn-history-sm"
+                      @click.stop="abrirModalAluno(aluno)"
+                    >
+                      Ver histórico &rarr;
+                    </button>
+                    <span v-else class="pending-badge-neutral">Pendente</span>
+                  </div>
                 </div>
               </div>
 
-              <!-- Configuração Geometria 3D da Sala -->
-              <div class="room-geometry-preview">
-                <div class="geo-item">
-                  <span class="geo-icon">📐</span>
-                  <span class="geo-label">Formato:</span>
-                  <span class="geo-val">{{ getShapeName(sala.shape) }}</span>
-                </div>
-                <div class="geo-item">
-                  <span class="geo-icon">🪑</span>
-                  <span class="geo-label">Mesas:</span>
-                  <span class="geo-val">{{ sala.numDesks || 0 }}</span>
-                </div>
-                <div class="geo-item">
-                  <span class="geo-icon">👦👧</span>
-                  <span class="geo-label">Alunos Virtuais:</span>
-                  <span class="geo-val">
-                    {{ getAlunosVR(sala.Alunos).length > 0 ? getAlunosVR(sala.Alunos).length : ((sala.numBoys || 0) + (sala.numGirls || 0)) }}
-                    <template v-if="getAlunosVR(sala.Alunos).length > 0 && (getMetricasCondicoesVR(sala.Alunos).tea > 0 || getMetricasCondicoesVR(sala.Alunos).tdah > 0)">
-                      ({{ getMetricasCondicoesVR(sala.Alunos).tea }} TEA / {{ getMetricasCondicoesVR(sala.Alunos).tdah }} TDAH)
-                    </template>
-                    <template v-else>
-                      ({{ sala.numBoys || 0 }}M / {{ sala.numGirls || 0 }}F)
-                    </template>
-                  </span>
-                </div>
-                <div class="geo-item">
-                  <span class="geo-icon">↔️</span>
-                  <span class="geo-label">Fileiras x Colunas:</span>
-                  <span class="geo-val">{{ sala.rows || 0 }} x {{ sala.cols || 0 }}</span>
-                </div>
-                <div class="geo-item">
-                  <span class="geo-icon">⭕</span>
-                  <span class="geo-label">Raio:</span>
-                  <span class="geo-val">{{ sala.radius || 10 }}m</span>
-                </div>
-                <div class="geo-item">
-                  <span class="geo-icon">🎯</span>
-                  <span class="geo-label">Taxa Conclusão:</span>
-                  <span class="geo-val" :style="{ color: sala.taxaConclusao >= 50 ? '#059669' : '#d97706' }">{{ sala.taxaConclusao || 0 }}%</span>
-                </div>
+              <div v-else class="empty-workspace">
+                <span>🎓</span>
+                <p>Nenhum participante encontrado com os filtros selecionados.</p>
               </div>
 
-              <!-- Métricas Gerais de Desempenho da Sala -->
-              <div class="room-performance-summary">
-                <div class="perf-stat">
-                  <span class="perf-val">{{ sala.tempoTotalFormatado }}</span>
-                  <span class="perf-lbl">Tempo Total</span>
-                </div>
-                <div class="perf-stat">
-                  <span class="perf-val">{{ sala.tempoMedioFormatado }}</span>
-                  <span class="perf-lbl">Média/Sessão</span>
-                </div>
-                <div class="perf-stat">
-                  <span class="perf-val">{{ sala.totalIntentsSala }}</span>
-                  <span class="perf-lbl">Total Ações</span>
-                </div>
-                <div class="perf-stat">
-                  <span class="perf-val">{{ sala.participantesUnicosIds.length }} / {{ sala.alunosVinculados.length }}</span>
-                  <span class="perf-lbl">Alunos Jogaram</span>
-                </div>
-              </div>
-
-              <!-- Lista de Alunos Pertencentes a esta Sala -->
-              <div class="room-students-section">
-                <div class="room-students-header">
-                  <span class="r-stud-title">Alunos Pertencentes a esta Turma ({{ sala.alunosVinculados.length }}):</span>
-                </div>
-                
-                <div class="students-chips-list" v-if="sala.alunosVinculados.length > 0">
-                  <div 
-                    v-for="aluno in sala.alunosVinculados" 
-                    :key="aluno.id" 
-                    :class="['student-enrolled-pill', { 'has-played': sala.participantesUnicosIds.includes(normalizarId(aluno.id)) }]"
+              <footer v-if="alunosBuscados.length > 0" class="pagination-bar">
+                <span class="pagination-info">
+                  Mostrando <strong>{{ faixaAlunos.inicio }}–{{ faixaAlunos.fim }}</strong> de
+                  <strong>{{ alunosBuscados.length }}</strong>
+                  {{ pluralizar(alunosBuscados.length, 'participante', 'participantes') }}
+                </span>
+                <div v-if="totalPaginasAlunos > 1" class="pagination-btns">
+                  <button type="button" class="pg-btn" :disabled="paginaAlunos === 1" @click="paginaAlunos--">
+                    &lsaquo; Anterior
+                  </button>
+                  <span class="pg-status">{{ paginaAlunos }} / {{ totalPaginasAlunos }}</span>
+                  <button
+                    type="button"
+                    class="pg-btn"
+                    :disabled="paginaAlunos === totalPaginasAlunos"
+                    @click="paginaAlunos++"
                   >
-                    <span class="st-dot"></span>
-                    <span class="st-name notranslate" translate="no">{{ aluno.nome }}</span>
-                    <span class="st-status">{{ sala.participantesUnicosIds.includes(normalizarId(aluno.id)) ? '✓ Concluiu' : 'Pendente' }}</span>
-                  </div>
+                    Próxima &rsaquo;
+                  </button>
                 </div>
-                <p v-else class="empty-hint-text">Nenhum participante vinculado a este grupo.</p>
-              </div>
-
-              <!-- Lista de Alunos Virtuais 3D do Cenário VR (com tags TEA / TDAH / Típico) -->
-              <div class="room-students-section vr-scenario-section" v-if="getAlunosVR(sala.Alunos).length > 0">
-                <div class="room-students-header">
-                  <div class="r-stud-header-left">
-                    <span class="r-stud-icon">🥽</span>
-                    <span class="r-stud-title">Alunos Virtuais 3D no VR ({{ getAlunosVR(sala.Alunos).length }}):</span>
-                  </div>
-                  <div class="r-stud-tags-breakdown">
-                    <span v-if="getMetricasCondicoesVR(sala.Alunos).tea > 0" class="mini-cond-tag cond-tea">
-                      🧩 {{ getMetricasCondicoesVR(sala.Alunos).tea }} TEA
-                    </span>
-                    <span v-if="getMetricasCondicoesVR(sala.Alunos).tdah > 0" class="mini-cond-tag cond-tdah">
-                      ⚡ {{ getMetricasCondicoesVR(sala.Alunos).tdah }} TDAH
-                    </span>
-                  </div>
-                </div>
-
-                <div class="students-chips-list">
-                  <div 
-                    v-for="aluno in getAlunosVR(sala.Alunos)" 
-                    :key="aluno.key" 
-                    class="vr-student-enrolled-pill notranslate"
-                    translate="no"
-                    :class="{
-                      'is-tea': aluno.isTEA,
-                      'is-tdah': aluno.isTDAH,
-                      'is-tipico': aluno.isTipico
-                    }"
-                    :title="aluno.isTEA ? `${aluno.nome} (${aluno.key}) • Aluno com TEA` : aluno.isTDAH ? `${aluno.nome} (${aluno.key}) • Aluno com TDAH` : `${aluno.nome} (${aluno.key})`"
-                  >
-                    <span class="st-dot"></span>
-                    <span class="st-name">{{ aluno.nome }}</span>
-                    <!-- Apenas TEA e TDAH recebem aviso/badge chamativo; típicos permanecem limpos sem aviso -->
-                    <span v-if="aluno.isTEA" class="st-cond-badge badge-tea">
-                      🧩 TEA
-                    </span>
-                    <span v-else-if="aluno.isTDAH" class="st-cond-badge badge-tdah">
-                      ⚡ TDAH
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Botão de Ver Sessões da Sala -->
-              <div class="card-footer-flex">
-                <button class="btn-view-room-sessions" @click="abrirModalSala(sala)">
-                  <span>Ver {{ sala.totalSessoes }} Sessão(ões) Desta Sala</span>
-                  <span>&rarr;</span>
-                </button>
-              </div>
+              </footer>
             </div>
-
-            <div v-if="salasFiltradas.length === 0" class="empty-state-glass" style="grid-column: 1 / -1;">
-              <span class="empty-emoji">🥽</span>
-              <p>Nenhuma sala encontrada com o filtro pesquisado.</p>
-            </div>
-          </div>
-
-        </section>
-
-        <!-- ============================================================ -->
-        <!-- ABA 4: DESEMPENHO DOS ALUNOS / ESTUDANTES                    -->
-        <!-- ============================================================ -->
-        <section v-if="activeTab === 'alunos'" class="tab-section-fade">
-          
-          <div class="section-top-bar">
-            <div class="section-title-group">
-              <h3 class="section-title">Desempenho Individual de Cada Estudante</h3>
-              <p class="section-hint">Acompanhe as métricas consolidadas, perfil de comportamento e histórico de simulações.</p>
-            </div>
-            <div class="search-box-glass">
-              <span class="search-icon-glass">🔍</span>
-              <input 
-                type="text" 
-                v-model="filtroAluno" 
-                placeholder="Pesquisar aluno por nome ou e-mail..." 
-                class="search-input-field" 
-              />
-            </div>
-          </div>
-
-          <div class="alunos-cards-grid">
-            <div 
-              v-for="aluno in alunosFiltrados" 
-              :key="aluno.id" 
-              class="glass-card aluno-stat-card"
-            >
-              <div class="aluno-card-top">
-                <div class="aluno-avatar-lg notranslate" translate="no">
-                  {{ (aluno.nome || 'A').charAt(0).toUpperCase() }}
-                </div>
-                <div class="aluno-info-box">
-                  <h4 class="aluno-name notranslate" translate="no">{{ aluno.nome }}</h4>
-                  <span class="aluno-email notranslate" translate="no" v-if="aluno.email">{{ aluno.email }}</span>
-                  <span class="aluno-id-tag notranslate" translate="no">ID: {{ (aluno.id || '').substring(0, 8) }}</span>
-                </div>
-              </div>
-
-              <!-- Métricas Gerais do Aluno -->
-              <div class="aluno-kpis-row">
-                <div class="aluno-kpi">
-                  <span class="a-val">{{ aluno.totalSessoes }}</span>
-                  <span class="a-lbl">Sessões</span>
-                </div>
-                <div class="aluno-kpi">
-                  <span class="a-val">{{ aluno.tempoTotalFormatado }}</span>
-                  <span class="a-lbl">Tempo VR</span>
-                </div>
-                <div class="aluno-kpi">
-                  <span class="a-val">{{ aluno.tempoMedioFormatado }}</span>
-                  <span class="a-lbl">Média/Sessão</span>
-                </div>
-                <div class="aluno-kpi">
-                  <span class="a-val">{{ aluno.totalIntents }}</span>
-                  <span class="a-lbl">Ações</span>
-                </div>
-              </div>
-
-              <!-- Distribuição de Ações do Aluno -->
-              <div class="aluno-intents-breakdown">
-                <span class="intents-header-label">Perfil de Ações no VR:</span>
-                <div v-if="aluno.intentsList.length > 0" class="aluno-intents-chips">
-                  <span 
-                    v-for="intent in aluno.intentsList" 
-                    :key="intent.label" 
-                    class="aluno-intent-pill"
-                    :style="{ backgroundColor: intent.bg, color: intent.color, borderColor: intent.color + '40' }"
-                  >
-                    {{ intent.icon }} {{ intent.label }}: <strong>{{ intent.quantidade }}x</strong>
-                  </span>
-                </div>
-                <span v-else class="no-intents-text">Sem ações registradas</span>
-              </div>
-
-              <!-- Salas em que o aluno participou -->
-              <div class="aluno-rooms-visited">
-                <span class="rooms-visited-label">Salas Frequentadas ({{ aluno.salasParticipadas.length }}):</span>
-                <div class="rooms-visited-tags">
-                  <span v-for="rNome in aluno.salasParticipadas" :key="rNome" class="r-visited-pill">
-                    🥽 {{ rNome }}
-                  </span>
-                  <span v-if="aluno.salasParticipadas.length === 0" class="no-rooms-visited">Ainda não realizou simulações VR</span>
-                </div>
-              </div>
-
-              <!-- Ação de Detalhes -->
-              <div class="card-footer-flex" v-if="aluno.sessoes.length > 0">
-                <button class="btn-view-aluno-sessions" @click="abrirModalAluno(aluno)">
-                  <span>Ver Histórico de {{ aluno.sessoes.length }} Sessão(ões)</span>
-                  <span>&rarr;</span>
-                </button>
-              </div>
-            </div>
-
-            <div v-if="alunosFiltrados.length === 0" class="empty-state-glass" style="grid-column: 1 / -1;">
-              <span class="empty-emoji">🎓</span>
-              <p>Nenhum aluno encontrado com os filtros informados.</p>
-            </div>
-          </div>
-
-        </section>
-
+          </section>
+        </Transition>
       </div>
     </main>
 
     <!-- ============================================================ -->
-    <!-- MODAL 1: HISTÓRICO DO ESTUDANTE SELECIONADO                   -->
+    <!-- MODAL 1: HISTÓRICO DO PARTICIPANTE                           -->
     <!-- ============================================================ -->
     <Teleport to="body">
       <Transition name="glass-modal">
         <div v-if="alunoModal" class="modal-overlay" @click.self="fecharModalAluno">
-          <div class="modal-glass-container" @click.stop style="max-width: 680px;">
+          <div class="modal-glass-container" @click.stop style="max-width: 700px;">
             <div class="modal-header">
               <div class="modal-title-wrapper">
-                <span class="modal-tag">HISTÓRICO DO ESTUDANTE</span>
+                <span class="modal-tag">HISTÓRICO DO PARTICIPANTE</span>
                 <h3 class="modal-title notranslate" translate="no">{{ alunoModal.nome }}</h3>
               </div>
-              <button class="close-btn" @click="fecharModalAluno">&times;</button>
+              <button type="button" class="close-btn" @click="fecharModalAluno" aria-label="Fechar">&times;</button>
             </div>
 
             <div class="modal-body">
-              <div class="aluno-kpis-row" style="margin-bottom: 20px;">
-                <div class="aluno-kpi">
-                  <span class="a-val">{{ alunoModal.totalSessoes }}</span>
-                  <span class="a-lbl">Sessões</span>
+              <div class="modal-kpis-strip cols-4">
+                <div class="modal-kpi-box">
+                  <span class="mk-val">{{ alunoModal.totalSessoes }}</span>
+                  <span class="mk-lbl">{{ pluralizar(alunoModal.totalSessoes, 'Sessão', 'Sessões') }}</span>
                 </div>
-                <div class="aluno-kpi">
-                  <span class="a-val">{{ alunoModal.tempoTotalFormatado }}</span>
-                  <span class="a-lbl">Tempo Total</span>
+                <div class="modal-kpi-box">
+                  <span class="mk-val">{{ alunoModal.tempoTotalFormatado }}</span>
+                  <span class="mk-lbl">Tempo Total</span>
                 </div>
-                <div class="aluno-kpi">
-                  <span class="a-val">{{ alunoModal.totalIntents }}</span>
-                  <span class="a-lbl">Ações Totais</span>
+                <div class="modal-kpi-box">
+                  <span class="mk-val">{{ alunoModal.totalIntents }}</span>
+                  <span class="mk-lbl">Intervenções</span>
+                </div>
+                <div class="modal-kpi-box">
+                  <span class="mk-val">{{ alunoModal.acoesPorMinutoMedio }}/min</span>
+                  <span class="mk-lbl">Ritmo Médio</span>
                 </div>
               </div>
 
-              <h4 class="section-subtitle">Sessões VR Executadas ({{ alunoModal.sessoes.length }})</h4>
-              <div class="modal-sessions-scroll-list" v-if="alunoModal.sessoes.length > 0">
-                <div 
-                  v-for="s in alunoModal.sessoes" 
-                  :key="s.id" 
+              <h4 class="section-subtitle">
+                Simulações Executadas ({{ alunoModal.sessoes.length }})
+              </h4>
+              <div v-if="alunoModal.sessoes.length > 0" class="modal-sessions-scroll-list">
+                <button
+                  v-for="s in alunoModal.sessoes"
+                  :key="s.id"
+                  type="button"
                   class="modal-session-card-glass"
                   @click="abrirModalSessao(s)"
                 >
@@ -785,17 +871,17 @@
                     <div class="m-sess-user">
                       <div class="m-sess-avatar-room">🥽</div>
                       <div class="m-sess-user-text">
-                        <span class="m-sess-name">{{ s.salaNome }}</span>
+                        <span class="m-sess-name notranslate" translate="no">{{ s.salaNome }}</span>
                         <span class="m-sess-date">📅 {{ formatarData(s.dataInicio) }}</span>
                       </div>
                     </div>
-                    <span class="m-sess-time-badge">⏱️ {{ s.duracaoFormatada }}</span>
+                    <span class="m-sess-time-badge">⏱️ {{ s.duracaoFormatada }} &middot; {{ s.acoesPorMinuto }}/min</span>
                   </div>
 
-                  <div class="m-sess-intents" v-if="s.intentsArray && s.intentsArray.length > 0">
-                    <span 
-                      v-for="int in s.intentsArray" 
-                      :key="int.label" 
+                  <div v-if="s.intentsArray && s.intentsArray.length > 0" class="m-sess-intents">
+                    <span
+                      v-for="int in s.intentsArray"
+                      :key="int.label"
                       class="m-intent-chip"
                       :style="{ backgroundColor: int.bg, color: int.color, borderColor: int.color + '40' }"
                     >
@@ -803,17 +889,17 @@
                     </span>
                   </div>
                   <div v-else class="m-no-intents">
-                    <span>🎮 Simulação concluída sem ocorrências especiais</span>
+                    <span>Simulação concluída sem intervenções registradas</span>
                   </div>
 
                   <div class="m-sess-footer">
-                    <span class="m-sess-action-hint">Ver Detalhes desta Sessão &rarr;</span>
+                    <span class="m-sess-action-hint">Ver detalhes desta sessão &rarr;</span>
                   </div>
-                </div>
+                </button>
               </div>
-              <div v-else class="empty-state-glass">
-                <span class="empty-emoji">🎓</span>
-                <p>Nenhuma sessão registrada para este aluno ainda.</p>
+              <div v-else class="empty-workspace">
+                <span>🎓</span>
+                <p>Nenhuma sessão registrada para este participante ainda.</p>
               </div>
             </div>
           </div>
@@ -822,7 +908,7 @@
     </Teleport>
 
     <!-- ============================================================ -->
-    <!-- MODAL 2: SESSÕES DA SALA VR SELECIONADA                       -->
+    <!-- MODAL 2: DETALHES & SESSÕES DA SALA VR                       -->
     <!-- ============================================================ -->
     <Teleport to="body">
       <Transition name="glass-modal">
@@ -830,45 +916,60 @@
           <div class="modal-glass-container" @click.stop style="max-width: 760px;">
             <div class="modal-header">
               <div class="modal-title-wrapper">
-                <span class="modal-tag">SESSÕES DA SALA VR</span>
+                <span class="modal-tag">DETALHES & SESSÕES DA SALA VR</span>
                 <h3 class="modal-title notranslate" translate="no">{{ salaModal.roomName }}</h3>
               </div>
-              <button class="close-btn" @click="fecharModalSala">&times;</button>
+              <button type="button" class="close-btn" @click="fecharModalSala" aria-label="Fechar">&times;</button>
             </div>
 
             <div class="modal-body">
-              <div class="room-performance-summary" style="margin-bottom: 20px;">
-                <div class="perf-stat">
-                  <span class="perf-val">{{ salaModal.totalSessoes }}</span>
-                  <span class="perf-lbl">Sessões</span>
+              <div class="modal-kpis-strip cols-4">
+                <div class="modal-kpi-box">
+                  <span class="mk-val">{{ salaModal.totalSessoes }}</span>
+                  <span class="mk-lbl">{{ pluralizar(salaModal.totalSessoes, 'Sessão', 'Sessões') }}</span>
                 </div>
-                <div class="perf-stat">
-                  <span class="perf-val">{{ salaModal.tempoTotalFormatado }}</span>
-                  <span class="perf-lbl">Tempo Total</span>
+                <div class="modal-kpi-box">
+                  <span class="mk-val">{{ salaModal.tempoTotalFormatado }}</span>
+                  <span class="mk-lbl">Tempo Total</span>
                 </div>
-                <div class="perf-stat">
-                  <span class="perf-val">{{ salaModal.totalIntentsSala }}</span>
-                  <span class="perf-lbl">Ações Totais</span>
+                <div class="modal-kpi-box">
+                  <span class="mk-val">{{ salaModal.totalIntentsSala }}</span>
+                  <span class="mk-lbl">Intervenções</span>
                 </div>
-                <div class="perf-stat">
-                  <span class="perf-val">{{ salaModal.participantesUnicosIds.length }} / {{ salaModal.alunosVinculados.length }}</span>
-                  <span class="perf-lbl">Alunos Jogaram</span>
+                <div class="modal-kpi-box">
+                  <span class="mk-val">{{ salaModal.participantesUnicosIds.length }} / {{ salaModal.alunosVinculados.length }}</span>
+                  <span class="mk-lbl">Concluíram</span>
                 </div>
               </div>
 
-              <!-- Painel dos Alunos Virtuais 3D do Cenário VR no Modal da Sala -->
+              <div v-if="salaModal.alunosVinculados.length > 0" class="modal-vr-students-box">
+                <div class="modal-vr-header">
+                  <span class="m-vr-title">Participantes Vinculados ({{ salaModal.alunosVinculados.length }})</span>
+                </div>
+                <div class="modal-vr-chips">
+                  <div
+                    v-for="al in salaModal.alunosVinculados"
+                    :key="al.id"
+                    :class="['student-enrolled-pill', { 'has-played': salaModal.participantesUnicosIds.includes(normalizarId(al.id)) }]"
+                  >
+                    <span class="st-dot"></span>
+                    <span class="st-name notranslate" translate="no">{{ al.nome }}</span>
+                    <span class="st-status">
+                      {{ salaModal.participantesUnicosIds.includes(normalizarId(al.id)) ? '✓ Concluiu' : 'Pendente' }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
               <div v-if="getAlunosVR(salaModal.Alunos).length > 0" class="modal-vr-students-box">
                 <div class="modal-vr-header">
-                  <div class="m-vr-left">
-                    <span class="m-vr-icon">🥽</span>
-                    <span class="m-vr-title">Alunos Virtuais 3D ({{ getAlunosVR(salaModal.Alunos).length }} Alunos)</span>
-                  </div>
+                  <span class="m-vr-title">🥽 Alunos Virtuais 3D ({{ getAlunosVR(salaModal.Alunos).length }})</span>
                   <div class="modal-vr-tags">
                     <span v-if="getMetricasCondicoesVR(salaModal.Alunos).tea > 0" class="mini-cond-tag cond-tea">
-                      🧩 {{ getMetricasCondicoesVR(salaModal.Alunos).tea }} com TEA
+                      🧩 {{ getMetricasCondicoesVR(salaModal.Alunos).tea }} TEA
                     </span>
                     <span v-if="getMetricasCondicoesVR(salaModal.Alunos).tdah > 0" class="mini-cond-tag cond-tdah">
-                      ⚡ {{ getMetricasCondicoesVR(salaModal.Alunos).tdah }} com TDAH
+                      ⚡ {{ getMetricasCondicoesVR(salaModal.Alunos).tdah }} TDAH
                     </span>
                   </div>
                 </div>
@@ -883,44 +984,41 @@
                       'is-tdah': aluno.isTDAH,
                       'is-tipico': aluno.isTipico
                     }"
-                    :title="aluno.isTEA ? `${aluno.nome} (${aluno.key}) • Aluno com TEA` : aluno.isTDAH ? `${aluno.nome} (${aluno.key}) • Aluno com TDAH` : `${aluno.nome} (${aluno.key})`"
                   >
                     <span class="st-dot"></span>
                     <span class="st-name">{{ aluno.nome }}</span>
-                    <!-- Apenas TEA e TDAH recebem aviso/badge chamativo; típicos permanecem limpos sem aviso -->
-                    <span v-if="aluno.isTEA" class="st-cond-badge badge-tea">
-                      🧩 TEA
-                    </span>
-                    <span v-else-if="aluno.isTDAH" class="st-cond-badge badge-tdah">
-                      ⚡ TDAH
-                    </span>
+                    <span v-if="aluno.isTEA" class="st-cond-badge badge-tea">🧩 TEA</span>
+                    <span v-else-if="aluno.isTDAH" class="st-cond-badge badge-tdah">⚡ TDAH</span>
                   </div>
                 </div>
               </div>
 
-              <h4 class="section-subtitle">Sessões Realizadas nesta Sala ({{ salaModal.sessoes.length }})</h4>
-              <div class="modal-sessions-scroll-list" v-if="salaModal.sessoes.length > 0">
-                <div 
-                  v-for="sessao in salaModal.sessoes" 
-                  :key="sessao.id" 
+              <h4 class="section-subtitle">
+                Sessões Realizadas nesta Sala ({{ salaModal.sessoes.length }})
+              </h4>
+              <div v-if="salaModal.sessoes.length > 0" class="modal-sessions-scroll-list">
+                <button
+                  v-for="sessao in salaModal.sessoes"
+                  :key="sessao.id"
+                  type="button"
                   class="modal-session-card-glass"
                   @click="abrirModalSessao(sessao)"
                 >
                   <div class="m-sess-header">
                     <div class="m-sess-user">
-                      <div class="m-sess-avatar">{{ sessao.alunoAvatar }}</div>
+                      <div class="m-sess-avatar notranslate" translate="no">{{ sessao.alunoAvatar }}</div>
                       <div class="m-sess-user-text">
-                        <span class="m-sess-name">{{ sessao.alunoNome }}</span>
+                        <span class="m-sess-name notranslate" translate="no">{{ sessao.alunoNome }}</span>
                         <span class="m-sess-date">📅 {{ formatarData(sessao.dataInicio) }}</span>
                       </div>
                     </div>
-                    <span class="m-sess-time-badge">⏱️ {{ sessao.duracaoFormatada }}</span>
+                    <span class="m-sess-time-badge">⏱️ {{ sessao.duracaoFormatada }} &middot; {{ sessao.acoesPorMinuto }}/min</span>
                   </div>
 
-                  <div class="m-sess-intents" v-if="sessao.intentsArray && sessao.intentsArray.length > 0">
-                    <span 
-                      v-for="int in sessao.intentsArray" 
-                      :key="int.label" 
+                  <div v-if="sessao.intentsArray && sessao.intentsArray.length > 0" class="m-sess-intents">
+                    <span
+                      v-for="int in sessao.intentsArray"
+                      :key="int.label"
                       class="m-intent-chip"
                       :style="{ backgroundColor: int.bg, color: int.color, borderColor: int.color + '40' }"
                     >
@@ -928,16 +1026,16 @@
                     </span>
                   </div>
                   <div v-else class="m-no-intents">
-                    <span>🎮 Simulação concluída sem ocorrências especiais</span>
+                    <span>Simulação concluída sem intervenções registradas</span>
                   </div>
 
                   <div class="m-sess-footer">
-                    <span class="m-sess-action-hint">Ver Detalhes desta Sessão &rarr;</span>
+                    <span class="m-sess-action-hint">Ver detalhes desta sessão &rarr;</span>
                   </div>
-                </div>
+                </button>
               </div>
-              <div v-else class="empty-state-glass">
-                <span class="empty-emoji">🥽</span>
+              <div v-else class="empty-workspace">
+                <span>🥽</span>
                 <p>Nenhuma sessão VR foi executada nesta sala ainda.</p>
               </div>
             </div>
@@ -947,7 +1045,7 @@
     </Teleport>
 
     <!-- ============================================================ -->
-    <!-- MODAL 3: DETALHAMENTO COMPLETO DA SESSÃO VR (TOPMOST MODAL)   -->
+    <!-- MODAL 3: DETALHAMENTO COMPLETO DA SESSÃO VR                  -->
     <!-- ============================================================ -->
     <Teleport to="body">
       <Transition name="glass-modal">
@@ -956,79 +1054,111 @@
             <div class="modal-header">
               <div class="modal-title-wrapper">
                 <span class="modal-tag">DETALHAMENTO DA SESSÃO VR</span>
-                <h3 class="modal-title">{{ sessaoSelecionada.sessaoKey }}</h3>
+                <h3 class="modal-title notranslate" translate="no">{{ sessaoSelecionada.sessaoKey }}</h3>
               </div>
-              <button class="close-btn" @click="fecharModalSessao">&times;</button>
+              <button type="button" class="close-btn" @click="fecharModalSessao" aria-label="Fechar">&times;</button>
             </div>
 
             <div class="modal-body">
               <div class="session-modal-hero">
-                <div class="hero-avatar">{{ sessaoSelecionada.alunoAvatar }}</div>
+                <div class="hero-avatar notranslate" translate="no">{{ sessaoSelecionada.alunoAvatar }}</div>
                 <div class="hero-info">
-                  <span class="hero-name">{{ sessaoSelecionada.alunoNome }}</span>
-                  <span class="hero-email" v-if="sessaoSelecionada.alunoEmail">{{ sessaoSelecionada.alunoEmail }}</span>
-                  <span class="hero-room">Sala: <strong>{{ sessaoSelecionada.salaNome }}</strong> &bull; Orientador: <strong>{{ sessaoSelecionada.facilitadorNome }}</strong></span>
+                  <span class="hero-name notranslate" translate="no">{{ sessaoSelecionada.alunoNome }}</span>
+                  <span v-if="sessaoSelecionada.alunoEmail" class="hero-email notranslate" translate="no">
+                    {{ sessaoSelecionada.alunoEmail }}
+                  </span>
+                  <span class="hero-room">
+                    Sala: <strong class="notranslate" translate="no">{{ sessaoSelecionada.salaNome }}</strong>
+                    &bull; Orientador: <strong class="notranslate" translate="no">{{ sessaoSelecionada.facilitadorNome }}</strong>
+                  </span>
                 </div>
               </div>
 
-              <div class="session-meta-grid">
-                <div class="meta-box">
-                  <span class="meta-lbl">Data de Início</span>
-                  <span class="meta-val">{{ formatarData(sessaoSelecionada.dataInicio) }}</span>
+              <div class="modal-kpis-strip cols-4">
+                <div class="modal-kpi-box">
+                  <span class="mk-lbl">Data</span>
+                  <span class="mk-val-sm">{{ formatarData(sessaoSelecionada.dataInicio) }}</span>
                 </div>
-                <div class="meta-box">
-                  <span class="meta-lbl">Duração da Sessão</span>
-                  <span class="meta-val">{{ sessaoSelecionada.duracaoFormatada }}</span>
+                <div class="modal-kpi-box">
+                  <span class="mk-lbl">Duração</span>
+                  <span class="mk-val">{{ sessaoSelecionada.duracaoFormatada }}</span>
                 </div>
-                <div class="meta-box">
-                  <span class="meta-lbl">Total de Ações</span>
-                  <span class="meta-val">{{ sessaoSelecionada.totalIntents }}</span>
+                <div class="modal-kpi-box">
+                  <span class="mk-lbl">Intervenções</span>
+                  <span class="mk-val">{{ sessaoSelecionada.totalIntents }}</span>
+                </div>
+                <div class="modal-kpi-box">
+                  <span class="mk-lbl">Ritmo</span>
+                  <span class="mk-val">{{ sessaoSelecionada.acoesPorMinuto }}/min</span>
                 </div>
               </div>
 
-              <h4 class="section-subtitle" style="margin-top: 22px;">Ações & Comportamentos Registrados</h4>
+              <!-- Perfil Pedagógico da Sessão -->
+              <div v-if="sessaoSelecionada.totalIntents > 0" class="session-ped-breakdown">
+                <span class="ped-box-title">Equilíbrio Pedagógico da Sessão</span>
+                <div class="ped-pills-wrap">
+                  <span
+                    v-for="cat in sessaoSelecionada.categoriasResumo.filter(c => c.quantidade > 0)"
+                    :key="cat.id"
+                    class="ped-cat-pill"
+                    :style="{ backgroundColor: cat.bg, color: cat.color }"
+                  >
+                    {{ cat.shortLabel }}: <strong>{{ cat.quantidade }}</strong> ({{ cat.percentual }}%)
+                  </span>
+                </div>
+              </div>
+
+              <h4 class="section-subtitle">Ações e Comportamentos Registrados</h4>
               <div class="intents-modal-list">
-                <div 
-                  v-for="item in sessaoSelecionada.intentsArray" 
-                  :key="item.label" 
+                <div
+                  v-for="item in sessaoSelecionada.intentsArray"
+                  :key="item.label"
                   class="intent-modal-row"
                   :style="{ borderLeftColor: item.color }"
                 >
                   <div class="intent-row-left">
                     <span class="intent-modal-icon">{{ item.icon }}</span>
-                    <span class="intent-modal-label">{{ item.label }}</span>
+                    <div>
+                      <span class="intent-modal-label">{{ item.label }}</span>
+                      <span class="intent-cat-sub">{{ item.categoriaLabel }}</span>
+                    </div>
                   </div>
-                  <span class="intent-modal-qty" :style="{ color: item.color }">{{ item.quantidade }} vez(es)</span>
+                  <span class="intent-modal-qty" :style="{ color: item.color }">
+                    {{ item.quantidade }} {{ pluralizar(item.quantidade, 'vez', 'vezes') }}
+                  </span>
                 </div>
-                <p v-if="sessaoSelecionada.intentsArray.length === 0" class="empty-hint-text">Nenhuma ação específica registrada nesta sessão.</p>
+                <p v-if="sessaoSelecionada.intentsArray.length === 0" class="empty-hint-text">
+                  Nenhuma ação específica registrada nesta sessão.
+                </p>
               </div>
             </div>
           </div>
         </div>
       </Transition>
     </Teleport>
-
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 
-import MenuLateral from '../components/generic/MenuLateral.vue'
+import TopNavbar from '../components/generic/TopNavbar.vue'
 import IntentsDonutChart from '../components/instituicao/charts/IntentsDonutChart.vue'
 import FacilitatorsBarChart from '../components/instituicao/charts/FacilitatorsBarChart.vue'
 import TimelineActivityChart from '../components/instituicao/charts/TimelineActivityChart.vue'
 import RoomEngagementProgress from '../components/instituicao/charts/RoomEngagementProgress.vue'
 
-import { 
-  carregarDadosCompletosInstituicao, 
-  processarMetricasInstituicao, 
+import {
+  carregarDadosCompletosInstituicao,
+  processarMetricasInstituicao,
   formatarData,
-  normalizarId
+  formatarDuracao,
+  normalizarId,
+  pluralizar
 } from '../services/resultadosService'
-import { parseAlunosVR, calcularMetricasCondicoesVR, getCondicaoBadgeMeta } from '../utils/alunosVRUtils'
+import { parseAlunosVR, calcularMetricasCondicoesVR } from '../utils/alunosVRUtils'
 
 const getAlunosVR = (rawAlunos) => parseAlunosVR(rawAlunos)
 const getMetricasCondicoesVR = (rawAlunos) => calcularMetricasCondicoesVR(parseAlunosVR(rawAlunos))
@@ -1036,43 +1166,33 @@ const getMetricasCondicoesVR = (rawAlunos) => calcularMetricasCondicoesVR(parseA
 const router = useRouter()
 const authStore = useAuthStore()
 const isLoading = ref(true)
+const refreshing = ref(false)
 const userData = ref({})
 
-const activeTab = ref('geral') // 'geral' | 'facilitadores' | 'salas' | 'alunos'
+const activeTab = ref('analise')
 
-// Filtros de busca e hierarquia
-const filtroFacilitador = ref('')
-const filtroSala = ref('')
-const filtroAluno = ref('')
-const filtroSessoesTexto = ref('')
-const limiteSessoes = ref(9)
+// Filtros Globais (Cross-filtering)
+const filtroPeriodo = ref('all')
+const filtroFacId = ref('')
+const filtroSalaId = ref('')
+const filtroPerfilCenario = ref('all')
+const filtroIntentAtivo = ref('')
 
-const facilitadorFiltroSelecionado = ref(null)
-const salaFiltroSelecionada = ref(null)
+// Filtros locais das abas
+const buscaSessoes = ref('')
+const ordemSessoes = ref('recentes')
+const paginaSessoes = ref(1)
+
+const buscaSala = ref('')
+const filtroSalaStatus = ref('todas')
+const paginaSalas = ref(1)
+
+const buscaAluno = ref('')
+const filtroAlunoStatus = ref('com-sessoes')
+const ordemAlunos = ref('sessoes')
+const paginaAlunos = ref(1)
 
 const rawData = ref({ salas: [], usuarios: [], grupos: [], sessoesTodas: [] })
-const metricas = ref({
-  kpis: {
-    totalSalas: 0,
-    totalSessoes: 0,
-    tempoTotalSegundos: 0,
-    tempoTotalFormatado: '0s',
-    tempoMedioSegundos: 0,
-    tempoMedioFormatado: '0s',
-    totalIntentsGeral: 0,
-    totalFacilitadores: 0,
-    totalAlunosCadastrados: 0,
-    totalAlunosParticipantes: 0,
-    totalGrupos: 0
-  },
-  intentsGlobaisList: [],
-  facilitadoresList: [],
-  alunosList: [],
-  salas: [],
-  grupos: [],
-  sessoesTodas: [],
-  timelineSeries: []
-})
 
 // Modais
 const sessaoSelecionada = ref(null)
@@ -1088,90 +1208,386 @@ const initials = computed(() => {
   return (nomes[0][0] + nomes[nomes.length - 1][0]).toUpperCase()
 })
 
-const facilitadoresFiltrados = computed(() => {
-  if (!filtroFacilitador.value) return metricas.value.facilitadoresList
-  const q = filtroFacilitador.value.toLowerCase()
-  return metricas.value.facilitadoresList.filter(f =>
-    (f.nome && f.nome.toLowerCase().includes(q)) ||
-    (f.email && f.email.toLowerCase().includes(q))
-  )
-})
-
-const salasFiltradas = computed(() => {
-  let list = metricas.value.salas
-  if (facilitadorFiltroSelecionado.value) {
-    const fId = facilitadorFiltroSelecionado.value.id
-    list = list.filter(s => s.facilitadorId === fId || normalizarId(s.facilitadorId) === normalizarId(fId))
+const opcoesFacilitadores = computed(() => {
+  const mapa = new Map()
+  for (const s of rawData.value.salas) {
+    if (s.facilitadorId) mapa.set(s.facilitadorId, s.facilitadorNome || 'Facilitador')
   }
-  if (!filtroSala.value) return list
-  const q = filtroSala.value.toLowerCase()
-  return list.filter(s =>
-    (s.roomName && s.roomName.toLowerCase().includes(q)) ||
-    (s.facilitadorNome && s.facilitadorNome.toLowerCase().includes(q)) ||
-    (s.nomeAlvo && s.nomeAlvo.toLowerCase().includes(q))
-  )
+  return Array.from(mapa.entries())
+    .map(([id, nome]) => ({ id, nome }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
 })
 
-const alunosFiltrados = computed(() => {
-  if (!filtroAluno.value) return metricas.value.alunosList
-  const q = filtroAluno.value.toLowerCase()
-  return metricas.value.alunosList.filter(a =>
-    (a.nome && a.nome.toLowerCase().includes(q)) ||
-    (a.email && a.email.toLowerCase().includes(q))
-  )
-})
-
-const sessoesFiltradasGeral = computed(() => {
-  let list = metricas.value.sessoesTodas
-  if (facilitadorFiltroSelecionado.value) {
-    const fId = facilitadorFiltroSelecionado.value.id
-    list = list.filter(s => s.facilitadorId === fId || normalizarId(s.facilitadorId) === normalizarId(fId))
+const opcoesSalas = computed(() => {
+  let base = rawData.value.salas
+  if (filtroFacId.value) {
+    base = base.filter((s) => normalizarId(s.facilitadorId) === normalizarId(filtroFacId.value))
   }
-  if (!filtroSessoesTexto.value) return list
-  const q = filtroSessoesTexto.value.toLowerCase()
-  return list.filter(s =>
-    (s.alunoNome && s.alunoNome.toLowerCase().includes(q)) ||
-    (s.salaNome && s.salaNome.toLowerCase().includes(q)) ||
-    (s.facilitadorNome && s.facilitadorNome.toLowerCase().includes(q)) ||
-    (s.alunoEmail && s.alunoEmail.toLowerCase().includes(q))
+  return [...base].sort((a, b) => (a.roomName || '').localeCompare(b.roomName || '', 'pt-BR'))
+})
+
+const temFiltroGlobalAtivo = computed(() =>
+  filtroPeriodo.value !== 'all' ||
+  Boolean(filtroFacId.value) ||
+  Boolean(filtroSalaId.value) ||
+  filtroPerfilCenario.value !== 'all' ||
+  Boolean(filtroIntentAtivo.value)
+)
+
+const limparFiltrosGlobais = () => {
+  filtroPeriodo.value = 'all'
+  filtroFacId.value = ''
+  filtroSalaId.value = ''
+  filtroPerfilCenario.value = 'all'
+  filtroIntentAtivo.value = ''
+}
+
+const toggleFiltroFacilitador = (fac) => {
+  if (!fac?.id) return
+  filtroFacId.value = filtroFacId.value === fac.id ? '' : fac.id
+}
+
+const toggleFiltroIntent = (intentLabel) => {
+  if (!intentLabel) return
+  filtroIntentAtivo.value = filtroIntentAtivo.value === intentLabel ? '' : intentLabel
+}
+
+// Recalcula todo o dataset analítico a partir dos filtros globais sem baixar nada do Firebase
+const metricasFiltradas = computed(() => {
+  const agora = Date.now()
+  const dias = filtroPeriodo.value === 'all' ? 0 : Number(filtroPeriodo.value)
+  const limiteTime = dias > 0 ? agora - dias * 24 * 60 * 60 * 1000 : 0
+
+  const sessoesFiltradas = rawData.value.sessoesTodas.filter((s) => {
+    if (limiteTime > 0) {
+      const t = new Date(s.dataInicio || 0).getTime()
+      if (!t || t < limiteTime) return false
+    }
+    if (filtroFacId.value && normalizarId(s.facilitadorId) !== normalizarId(filtroFacId.value)) {
+      return false
+    }
+    if (filtroSalaId.value && s.salaId !== filtroSalaId.value) {
+      return false
+    }
+    if (filtroPerfilCenario.value !== 'all' && s.perfilCenario !== filtroPerfilCenario.value) {
+      return false
+    }
+    if (filtroIntentAtivo.value) {
+      const hasIntent = (s.intentsArray || []).some((i) => i.label === filtroIntentAtivo.value && i.quantidade > 0)
+      if (!hasIntent) return false
+    }
+    return true
+  })
+
+  const sessoesPorSalaMap = {}
+  for (const s of sessoesFiltradas) {
+    if (!sessoesPorSalaMap[s.salaId]) sessoesPorSalaMap[s.salaId] = []
+    sessoesPorSalaMap[s.salaId].push(s)
+  }
+
+  const salasFiltradasGlobal = rawData.value.salas
+    .filter((sala) => {
+      if (filtroFacId.value && normalizarId(sala.facilitadorId) !== normalizarId(filtroFacId.value)) {
+        return false
+      }
+      if (filtroSalaId.value && sala.id !== filtroSalaId.value) {
+        return false
+      }
+      if (filtroPerfilCenario.value !== 'all' && sala.perfilCenario !== filtroPerfilCenario.value) {
+        return false
+      }
+      return true
+    })
+    .map((sala) => {
+      const sessSala = sessoesPorSalaMap[sala.id] || []
+      const totalSessoes = sessSala.length
+      const tempoTotalSegundos = sessSala.reduce((acc, item) => acc + item.duracaoSegundos, 0)
+      const tempoMedioSegundos = totalSessoes > 0 ? Math.round(tempoTotalSegundos / totalSessoes) : 0
+      const totalIntentsSala = sessSala.reduce((acc, item) => acc + item.totalIntents, 0)
+      const participantesUnicosIds = [
+        ...new Set(sessSala.map((item) => normalizarId(item.alunoId || item.activeParticipantId)))
+      ].filter(Boolean)
+      const totalVinculados = sala.alunosVinculados.length
+      const taxaConclusao = totalVinculados > 0
+        ? Math.min(100, Math.round((participantesUnicosIds.length / totalVinculados) * 100))
+        : (totalSessoes > 0 ? 100 : 0)
+
+      return {
+        ...sala,
+        sessoes: sessSala,
+        totalSessoes,
+        tempoTotalSegundos,
+        tempoTotalFormatado: formatarDuracao(tempoTotalSegundos),
+        tempoMedioSegundos,
+        tempoMedioFormatado: formatarDuracao(tempoMedioSegundos),
+        totalIntentsSala,
+        participantesUnicosIds,
+        taxaConclusao
+      }
+    })
+
+  return processarMetricasInstituicao({
+    salas: salasFiltradasGlobal,
+    usuarios: rawData.value.usuarios,
+    grupos: rawData.value.grupos,
+    sessoesTodas: sessoesFiltradas
+  })
+})
+
+const salasComSessoesCount = computed(() =>
+  metricasFiltradas.value.salas.filter((s) => (s.totalSessoes || 0) > 0).length
+)
+
+const alunosComSessoesCount = computed(() =>
+  metricasFiltradas.value.alunosList.filter((a) => (a.totalSessoes || 0) > 0).length
+)
+
+// Insights Executivos Automáticos
+const insightsAutomaticos = computed(() => {
+  const m = metricasFiltradas.value
+  if (m.kpis.totalSessoes === 0) return []
+
+  const insights = []
+  const topCat = m.categoriasGlobais.find((c) => c.quantidade > 0)
+  if (topCat) {
+    insights.push({
+      icon: '🧭',
+      titulo: 'Dimensão predominante',
+      texto: `${topCat.label} representa ${topCat.percentual}% das intervenções (${m.kpis.indiceContencaoPct}% de contenção).`
+    })
+  }
+
+  const topIntent = m.intentsGlobaisList[0]
+  if (topIntent) {
+    insights.push({
+      icon: topIntent.icon || '⚡',
+      titulo: 'Ação mais recorrente',
+      texto: `${topIntent.label} foi registrada ${topIntent.quantidade} ${pluralizar(topIntent.quantidade, 'vez', 'vezes')} (${topIntent.percentual}% do total).`
+    })
+  }
+
+  const cenarios = m.comparativoCenarios
+  if (cenarios.length >= 2) {
+    const maisIntenso = [...cenarios].sort((a, b) => b.acoesPorMinuto - a.acoesPorMinuto)[0]
+    insights.push({
+      icon: '🔬',
+      titulo: 'Maior demanda de manejo',
+      texto: `Cenários "${maisIntenso.perfil}" tiveram maior ritmo (${maisIntenso.acoesPorMinuto} ações/min em ${maisIntenso.totalSessoes} ${pluralizar(maisIntenso.totalSessoes, 'sessão', 'sessões')}).`
+    })
+  } else {
+    insights.push({
+      icon: '⏱️',
+      titulo: 'Ritmo médio das sessões',
+      texto: `${m.kpis.acoesPorMinutoMedio} intervenções por minuto com duração média de ${m.kpis.tempoMedioFormatado}.`
+    })
+  }
+
+  return insights
+})
+
+// Aba 2: Explorador de Sessões
+const sessoesBuscadas = computed(() => {
+  const termo = buscaSessoes.value.trim().toLowerCase()
+  const base = metricasFiltradas.value.sessoesTodas.filter((s) => {
+    if (!termo) return true
+    const matchIntent = (s.intentsArray || []).some((i) => i.label.toLowerCase().includes(termo))
+    return (
+      (s.alunoNome || '').toLowerCase().includes(termo) ||
+      (s.salaNome || '').toLowerCase().includes(termo) ||
+      (s.facilitadorNome || '').toLowerCase().includes(termo) ||
+      (s.alunoEmail || '').toLowerCase().includes(termo) ||
+      matchIntent
+    )
+  })
+
+  const sorted = [...base]
+  if (ordemSessoes.value === 'duracao') {
+    sorted.sort((a, b) => b.duracaoSegundos - a.duracaoSegundos)
+  } else if (ordemSessoes.value === 'acoes') {
+    sorted.sort((a, b) => b.totalIntents - a.totalIntents)
+  } else if (ordemSessoes.value === 'ritmo') {
+    sorted.sort((a, b) => b.acoesPorMinuto - a.acoesPorMinuto)
+  } else {
+    sorted.sort((a, b) => (new Date(b.dataInicio || 0).getTime() || 0) - (new Date(a.dataInicio || 0).getTime() || 0))
+  }
+  return sorted
+})
+
+const totalPaginasSessoes = computed(() => Math.max(1, Math.ceil(sessoesBuscadas.value.length / 8)))
+const sessoesPaginadas = computed(() => {
+  const start = (paginaSessoes.value - 1) * 8
+  return sessoesBuscadas.value.slice(start, start + 8)
+})
+const faixaSessoes = computed(() => ({
+  inicio: sessoesBuscadas.value.length === 0 ? 0 : (paginaSessoes.value - 1) * 8 + 1,
+  fim: Math.min(paginaSessoes.value * 8, sessoesBuscadas.value.length)
+}))
+
+// Aba 3: Salas VR
+const salasBuscadas = computed(() => {
+  let list = metricasFiltradas.value.salas
+  if (filtroSalaStatus.value === 'com-sessoes') {
+    list = list.filter((s) => (s.totalSessoes || 0) > 0)
+  } else if (filtroSalaStatus.value === 'sem-sessoes') {
+    list = list.filter((s) => (s.totalSessoes || 0) === 0)
+  }
+  const termo = buscaSala.value.trim().toLowerCase()
+  if (!termo) return list
+  return list.filter(
+    (s) =>
+      (s.roomName || '').toLowerCase().includes(termo) ||
+      (s.facilitadorNome || '').toLowerCase().includes(termo) ||
+      (s.nomeAlvo || '').toLowerCase().includes(termo)
   )
 })
+
+const totalPaginasSalas = computed(() => Math.max(1, Math.ceil(salasBuscadas.value.length / 6)))
+const salasPaginadas = computed(() => {
+  const start = (paginaSalas.value - 1) * 6
+  return salasBuscadas.value.slice(start, start + 6)
+})
+const faixaSalas = computed(() => ({
+  inicio: salasBuscadas.value.length === 0 ? 0 : (paginaSalas.value - 1) * 6 + 1,
+  fim: Math.min(paginaSalas.value * 6, salasBuscadas.value.length)
+}))
+
+// Aba 4: Participantes
+const alunosBuscados = computed(() => {
+  let list = metricasFiltradas.value.alunosList
+  if (filtroAlunoStatus.value === 'com-sessoes') {
+    list = list.filter((a) => (a.totalSessoes || 0) > 0)
+  } else if (filtroAlunoStatus.value === 'sem-sessoes') {
+    list = list.filter((a) => (a.totalSessoes || 0) === 0)
+  }
+  const termo = buscaAluno.value.trim().toLowerCase()
+  const filtered = termo
+    ? list.filter((a) => (a.nome || '').toLowerCase().includes(termo) || (a.email || '').toLowerCase().includes(termo))
+    : list
+
+  const sorted = [...filtered]
+  if (ordemAlunos.value === 'tempo') {
+    sorted.sort((a, b) => b.tempoTotalSegundos - a.tempoTotalSegundos)
+  } else if (ordemAlunos.value === 'acoes') {
+    sorted.sort((a, b) => b.totalIntents - a.totalIntents)
+  } else {
+    sorted.sort((a, b) => b.totalSessoes - a.totalSessoes || b.tempoTotalSegundos - a.tempoTotalSegundos)
+  }
+  return sorted
+})
+
+const totalPaginasAlunos = computed(() => Math.max(1, Math.ceil(alunosBuscados.value.length / 8)))
+const alunosPaginados = computed(() => {
+  const start = (paginaAlunos.value - 1) * 8
+  return alunosBuscados.value.slice(start, start + 8)
+})
+const faixaAlunos = computed(() => ({
+  inicio: alunosBuscados.value.length === 0 ? 0 : (paginaAlunos.value - 1) * 8 + 1,
+  fim: Math.min(paginaAlunos.value * 8, alunosBuscados.value.length)
+}))
 
 const getShapeName = (shape) => {
   if (shape === 1) return 'Semicírculo'
   if (shape === 2) return 'Circular'
-  return 'Retangular / Padrão'
+  return 'Retangular'
 }
 
-const explorarFacilitador = (fac) => {
-  facilitadorFiltroSelecionado.value = fac
-  activeTab.value = 'salas'
+const getClassePerfilCenario = (perfil) => {
+  if (perfil === 'TEA + TDAH') return 'sc-both'
+  if (perfil === 'Com TEA') return 'sc-tea'
+  if (perfil === 'Com TDAH') return 'sc-tdah'
+  return 'sc-padrao'
 }
 
-const resetarFiltrosHierarquia = () => {
-  facilitadorFiltroSelecionado.value = null
-  salaFiltroSelecionada.value = null
-}
+const abrirModalSessao = (sessao) => { sessaoSelecionada.value = sessao }
+const fecharModalSessao = () => { sessaoSelecionada.value = null }
 
-const abrirModalSessao = (sessao) => {
-  sessaoSelecionada.value = sessao
-}
-const fecharModalSessao = () => {
-  sessaoSelecionada.value = null
-}
+const abrirModalAluno = (aluno) => { alunoModal.value = aluno }
+const fecharModalAluno = () => { alunoModal.value = null }
 
-const abrirModalAluno = (aluno) => {
-  alunoModal.value = aluno
-}
-const fecharModalAluno = () => {
-  alunoModal.value = null
-}
+const abrirModalSala = (sala) => { salaModal.value = sala }
+const fecharModalSala = () => { salaModal.value = null }
 
-const abrirModalSala = (sala) => {
-  salaModal.value = sala
-}
-const fecharModalSala = () => {
-  salaModal.value = null
+const escaparCSV = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`
+
+const exportarCSV = (anonimizado = false) => {
+  const partMap = new Map()
+  const facMap = new Map()
+  let partSeq = 1
+  let facSeq = 1
+
+  const getPartCode = (id) => {
+    const key = id || 'anon'
+    if (!partMap.has(key)) partMap.set(key, `PART_${String(partSeq++).padStart(3, '0')}`)
+    return partMap.get(key)
+  }
+
+  const getFacCode = (id) => {
+    const key = id || 'fac'
+    if (!facMap.has(key)) facMap.set(key, `FAC_${String(facSeq++).padStart(2, '0')}`)
+    return facMap.get(key)
+  }
+
+  const headers = [
+    'Data',
+    'Participante',
+    'Email',
+    'Sala',
+    'Turma_Alvo',
+    'Perfil_Cenario',
+    'Qtd_TEA',
+    'Qtd_TDAH',
+    'Facilitador',
+    'Duracao_Segundos',
+    'Total_Acoes',
+    'Acoes_Por_Minuto',
+    'Pct_Acolhimento',
+    'Pct_Mediacao',
+    'Pct_Gestao',
+    'Pct_Contencao',
+    'Acoes_Detalhadas'
+  ]
+
+  const rows = metricasFiltradas.value.sessoesTodas.map((s) => {
+    const catById = {}
+    for (const c of s.categoriasResumo || []) {
+      catById[c.id] = c.percentual
+    }
+    const detalhes = (s.intentsArray || [])
+      .map((i) => `${i.label}:${i.quantidade}`)
+      .join(' | ')
+
+    return [
+      escaparCSV(formatarData(s.dataInicio)),
+      escaparCSV(anonimizado ? getPartCode(s.alunoId) : s.alunoNome),
+      escaparCSV(anonimizado ? '' : (s.alunoEmail || '')),
+      escaparCSV(s.salaNome),
+      escaparCSV(s.nomeAlvo || s.salaNome),
+      escaparCSV(s.perfilCenario),
+      escaparCSV(s.qtdTEA),
+      escaparCSV(s.qtdTDAH),
+      escaparCSV(anonimizado ? getFacCode(s.facilitadorId) : s.facilitadorNome),
+      escaparCSV(s.duracaoSegundos),
+      escaparCSV(s.totalIntents),
+      escaparCSV(s.acoesPorMinuto),
+      escaparCSV(catById.acolhimento ?? 0),
+      escaparCSV(catById.mediacao ?? 0),
+      escaparCSV(catById.gestao ?? 0),
+      escaparCSV(catById.contencao ?? 0),
+      escaparCSV(detalhes)
+    ].join(';')
+  })
+
+  const csvContent = '\uFEFF' + [headers.join(';'), ...rows].join('\n')
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  const sufixo = anonimizado ? 'anonimizado' : 'completo'
+  link.download = `didascalias-${sufixo}-${new Date().toISOString().slice(0, 10)}.csv`
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
 }
 
 const buscarDados = async () => {
@@ -1188,17 +1604,47 @@ const buscarDados = async () => {
     ].filter(Boolean)
 
     rawData.value = await carregarDadosCompletosInstituicao(idUsado, idsIdentificadores)
-    metricas.value = processarMetricasInstituicao(rawData.value)
+
+    if (alunosComSessoesCount.value === 0) {
+      filtroAlunoStatus.value = 'todos'
+    }
   } else {
     router.push('/')
   }
 }
 
+const atualizarDados = async () => {
+  refreshing.value = true
+  try {
+    await buscarDados()
+  } catch (err) {
+    console.error('Erro ao atualizar relatórios:', err)
+  } finally {
+    refreshing.value = false
+  }
+}
+
+watch(filtroFacId, () => {
+  if (filtroSalaId.value && !opcoesSalas.value.some((s) => s.id === filtroSalaId.value)) {
+    filtroSalaId.value = ''
+  }
+})
+
+watch([filtroPeriodo, filtroFacId, filtroSalaId, filtroPerfilCenario, filtroIntentAtivo], () => {
+  paginaSessoes.value = 1
+  paginaSalas.value = 1
+  paginaAlunos.value = 1
+})
+
+watch([buscaSessoes, ordemSessoes], () => { paginaSessoes.value = 1 })
+watch([buscaSala, filtroSalaStatus], () => { paginaSalas.value = 1 })
+watch([buscaAluno, filtroAlunoStatus, ordemAlunos], () => { paginaAlunos.value = 1 })
+
 onMounted(async () => {
   try {
     await buscarDados()
   } catch (error) {
-    console.error("Erro ao carregar relatórios institucionais:", error)
+    console.error('Erro ao carregar relatórios institucionais:', error)
   } finally {
     isLoading.value = false
   }
@@ -1206,1911 +1652,587 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.relatorios-container {
+.analytics-page {
   width: 100%;
-  animation: glassFadeUp 0.5s ease both;
-}
-
-/* Navbar action */
-.nav-right-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.btn-refresh-glass {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.95);
-  padding: 8px 16px;
-  border-radius: 12px;
-  color: #0071e3;
-  font-size: 0.84rem;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 4px 12px rgba(0, 113, 227, 0.08);
-  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.btn-refresh-glass:hover {
-  background: #eff6ff;
-  border-color: #bfdbfe;
-  transform: translateY(-2px);
-  box-shadow: 0 6px 18px rgba(0, 113, 227, 0.18);
-}
-
-.refresh-icon { font-size: 0.95rem; }
-.refresh-icon.is-spinning {
-  animation: spin 0.8s linear infinite;
-}
-
-/* Profile Hero Glass */
-.profile-hero-glass {
-  background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(28px) saturate(200%);
-  -webkit-backdrop-filter: blur(28px) saturate(200%);
-  border: 1px solid rgba(255, 255, 255, 0.95);
-  border-radius: 24px;
-  padding: 28px 32px 18px 32px;
-  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.06);
-  margin-bottom: 24px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
+  animation: bentoFadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.profile-header-content {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-}
-
-.user-avatar-glass {
-  width: 72px;
-  height: 72px;
-  border-radius: 22px;
-  background: linear-gradient(135deg, #0071e3 0%, #3b82f6 50%, #10b981 100%);
-  color: #ffffff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.35rem;
-  font-weight: 800;
-  box-shadow: 0 8px 24px rgba(0, 113, 227, 0.3);
-  flex-shrink: 0;
-  overflow: hidden;
-  padding: 4px;
-  text-align: center;
-  letter-spacing: -0.5px;
-}
-
-.welcome-texts {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.badge-role-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 9999px;
-  font-size: 0.75rem;
-  font-weight: 700;
-  background: rgba(239, 246, 255, 0.95);
-  border: 1px solid rgba(191, 219, 254, 0.9);
-  color: #0071e3;
-  align-self: flex-start;
-}
-
-.pulse-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #0071e3;
-  box-shadow: 0 0 8px #0071e3;
-}
-
-.welcome-title {
-  margin: 0;
-  font-size: 1.75rem;
-  font-weight: 800;
-  color: #0f172a;
-  letter-spacing: -0.5px;
-}
-
-.welcome-subtitle {
-  margin: 0;
-  color: #64748b;
-  font-size: 0.95rem;
-}
-
-/* Hierarchy Breadcrumb */
-.hierarchy-breadcrumb-bar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 10px 16px;
-  background: linear-gradient(135deg, rgba(239, 246, 255, 0.9), rgba(240, 253, 244, 0.85));
-  border: 1px solid rgba(191, 219, 254, 0.9);
-  border-radius: 14px;
-  font-size: 0.84rem;
-}
-
-.crumb-label {
-  font-weight: 700;
-  color: #64748b;
-  font-size: 0.76rem;
-  text-transform: uppercase;
-}
-
-.crumb-pill {
-  background: #ffffff;
-  border: 1px solid #bfdbfe;
-  color: #0071e3;
-  padding: 4px 12px;
-  border-radius: 8px;
-  font-weight: 700;
-  font-size: 0.8rem;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.crumb-pill.active {
-  background: #0071e3;
-  color: #ffffff;
-  border-color: #0071e3;
-  box-shadow: 0 2px 8px rgba(0, 113, 227, 0.25);
-}
-
-.crumb-sep {
-  color: #94a3b8;
-  font-weight: 800;
-}
-
-.btn-clear-crumb {
-  margin-left: auto;
-  background: rgba(254, 242, 242, 0.85);
-  border: 1px solid rgba(254, 202, 202, 0.9);
-  color: #ef4444;
-  padding: 4px 10px;
-  border-radius: 8px;
-  font-weight: 700;
-  font-size: 0.78rem;
-  cursor: pointer;
-}
-
-.btn-clear-crumb:hover {
-  background: #fee2e2;
-}
-
-/* Analytics Tabs Bar */
-.analytics-tabs-bar {
-  display: flex;
-  gap: 8px;
-  padding-top: 14px;
-  border-top: 1px solid rgba(226, 232, 240, 0.8);
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-}
-
-.analytics-tab-btn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 18px;
-  border-radius: 12px;
-  background: rgba(241, 245, 249, 0.75);
-  border: 1px solid rgba(226, 232, 240, 0.8);
-  font-size: 0.88rem;
-  font-weight: 700;
-  color: #64748b;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
-  flex-shrink: 0;
-}
-
-.analytics-tab-btn:hover {
-  background: rgba(255, 255, 255, 0.95);
-  color: #0071e3;
-  border-color: rgba(191, 219, 254, 0.9);
-}
-
-.analytics-tab-btn.active {
-  background: #0071e3;
-  color: #ffffff;
-  border-color: #0071e3;
-  box-shadow: 0 6px 20px rgba(0, 113, 227, 0.25);
-}
-
-.tab-icon { font-size: 1.1rem; }
-
-.tab-section-fade {
-  animation: fadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(8px); }
+@keyframes bentoFadeIn {
+  from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* KPI Cards */
-.kpi-cards-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 18px;
-}
-
-.kpi-card {
-  background: rgba(255, 255, 255, 0.82);
-  backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.95);
-  border-radius: 20px;
-  padding: 22px;
-  display: flex;
-  flex-direction: column;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
-}
-
-.kpi-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
-}
-
-.kpi-icon-pill {
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.3rem;
-}
-
-.icon-blue { background: #eff6ff; }
-.icon-green { background: #ecfdf5; }
-.icon-purple { background: #f5f3ff; }
-.icon-amber { background: #fffbeb; }
-
-.kpi-badge {
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: #94a3b8;
-}
-
-.kpi-value {
-  font-size: 2rem;
-  font-weight: 800;
-  color: #0f172a;
-  letter-spacing: -0.8px;
-  line-height: 1.1;
-  margin-bottom: 4px;
-}
-
-.kpi-title {
-  font-size: 0.94rem;
-  font-weight: 700;
-  color: #334155;
-}
-
-.kpi-desc {
-  font-size: 0.78rem;
-  color: #64748b;
-  margin-top: 2px;
-}
-
-/* Charts Grid 2x2 */
-.charts-dashboard-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 22px;
-}
-
-.glass-dashboard-card {
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(28px) saturate(190%);
-  -webkit-backdrop-filter: blur(28px) saturate(190%);
-  border: 1px solid rgba(255, 255, 255, 0.95);
-  border-radius: 24px;
-  padding: 28px;
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.05);
-  overflow-x: hidden;
-}
-
-.chart-sub-card {
-  display: flex;
-  flex-direction: column;
-}
-
-.card-header-flex {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 20px;
-}
-
-.card-header-title {
-  font-size: 1.25rem;
-  font-weight: 800;
-  color: #0f172a;
-  margin: 0;
-}
-
-.card-header-subtitle {
-  font-size: 0.84rem;
-  color: #64748b;
-  margin: 4px 0 0 0;
-}
-
-.total-pill {
-  background: #eff6ff;
-  color: #0071e3;
-  font-weight: 700;
-  font-size: 0.82rem;
-  padding: 6px 14px;
-  border-radius: 9999px;
-  border: 1px solid #bfdbfe;
-  white-space: nowrap;
-}
-
-/* Search Box Styling */
-.section-top-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 16px;
-  margin-bottom: 22px;
-}
-
-.section-title-group {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.section-title {
-  font-size: 1.35rem;
-  font-weight: 800;
-  color: #0f172a;
-  margin: 0;
-}
-
-.section-hint {
-  font-size: 0.88rem;
-  color: #64748b;
-  margin: 0;
-}
-
-.search-box-glass {
-  position: relative;
-  display: flex;
-  align-items: center;
-  min-width: 320px;
-  max-width: 440px;
-  width: 100%;
-}
-
-.search-icon-glass {
-  position: absolute;
-  left: 14px;
-  font-size: 0.95rem;
-  color: #64748b;
-  pointer-events: none;
-}
-
-.search-input-field {
-  width: 100%;
-  padding: 11px 16px 11px 40px;
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1.5px solid rgba(226, 232, 240, 0.95);
-  border-radius: 14px;
-  font-size: 0.88rem;
-  font-weight: 600;
-  color: #0f172a;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
-  outline: none;
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.search-input-field:focus {
-  background: #ffffff;
-  border-color: #0071e3;
-  box-shadow: 0 0 0 3.5px rgba(0, 113, 227, 0.15), 0 4px 16px rgba(0, 113, 227, 0.08);
-}
-
-.search-input-field::placeholder {
-  color: #94a3b8;
-  font-weight: 500;
-}
-
-.table-search-inline {
-  width: 300px;
-}
-
-.table-search-input {
-  width: 100%;
-  padding: 9px 16px;
-  background: rgba(248, 250, 252, 0.9);
-  border: 1.5px solid rgba(226, 232, 240, 0.9);
-  border-radius: 12px;
-  font-size: 0.84rem;
-  font-weight: 600;
-  color: #0f172a;
-  outline: none;
-  transition: all 0.2s ease;
-}
-
-.table-search-input:focus {
-  background: #ffffff;
-  border-color: #0071e3;
-  box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.12);
-}
-
-/* ============================================================ */
-/* SESSIONS FEED CARDS GRID (NO HORIZONTAL SCROLLBAR)           */
-/* ============================================================ */
-.sessions-feed-container {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  margin-top: 10px;
-}
-
-.sessions-cards-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
-  gap: 18px;
-}
-
-.session-feed-card {
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1.5px solid rgba(226, 232, 240, 0.9);
-  border-radius: 20px;
-  padding: 20px;
+/* Header Bento */
+.bento-header {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  cursor: pointer;
-  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.session-feed-card:hover {
-  background: #ffffff;
-  border-color: rgba(191, 219, 254, 0.95);
-  transform: translateY(-3px);
-  box-shadow: 0 14px 34px rgba(0, 113, 227, 0.12);
-}
-
-.s-card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-}
-
-.s-card-user {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-
-.s-card-avatar {
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #0071e3 0%, #10b981 100%);
-  color: white;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 800;
-  font-size: 1.15rem;
-  box-shadow: 0 4px 12px rgba(0, 113, 227, 0.2);
-  flex-shrink: 0;
-}
-
-.s-card-user-info {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.s-card-name {
-  font-size: 1.05rem;
-  font-weight: 800;
-  color: #0f172a;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.s-card-email {
-  font-size: 0.78rem;
-  color: #64748b;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.s-card-duration {
-  background: #ecfdf5;
-  color: #059669;
-  border: 1px solid #a7f3d0;
-  padding: 4px 10px;
-  border-radius: 8px;
-  font-weight: 800;
-  font-size: 0.78rem;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.s-card-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  background: rgba(248, 250, 252, 0.85);
-  border: 1px solid rgba(226, 232, 240, 0.8);
-  border-radius: 12px;
-  padding: 10px 12px;
-}
-
-.s-meta-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.8rem;
-  min-width: 0;
-}
-
-.s-meta-icon {
-  font-size: 0.95rem;
-  flex-shrink: 0;
-}
-
-.s-meta-label {
-  color: #64748b;
-  font-weight: 600;
-  flex-shrink: 0;
-}
-
-.s-meta-val {
-  color: #1e293b;
-  font-weight: 700;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.s-meta-val.date-highlight {
-  color: #0071e3;
-}
-
-.s-card-intents {
-  min-height: 28px;
-  display: flex;
-  align-items: center;
-}
-
-.s-intents-wrap {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.s-intent-pill {
-  font-size: 0.72rem;
-  padding: 3px 8px;
-  border-radius: 6px;
-  font-weight: 700;
-  border: 1px solid transparent;
-  white-space: nowrap;
-}
-
-.s-more-intents {
-  background: #f1f5f9;
-  color: #64748b;
-  padding: 3px 8px;
-  border-radius: 6px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.s-no-intents {
-  font-size: 0.76rem;
-  color: #94a3b8;
-  font-style: italic;
-}
-
-.s-card-footer {
-  margin-top: auto;
-}
-
-.btn-s-details {
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 10px 14px;
-  background: #eff6ff;
-  border: 1.5px solid #bfdbfe;
-  color: #0071e3;
-  font-weight: 800;
-  font-size: 0.82rem;
-  border-radius: 12px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.session-feed-card:hover .btn-s-details {
-  background: #0071e3;
-  color: #ffffff;
-  border-color: #0071e3;
-  box-shadow: 0 4px 14px rgba(0, 113, 227, 0.25);
-}
-
-.load-more-sessoes-wrap {
-  display: flex;
-  justify-content: center;
-  padding-top: 10px;
-}
-
-.btn-load-more {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  background: #ffffff;
-  border: 1.5px solid #bfdbfe;
-  color: #0071e3;
-  padding: 10px 22px;
-  border-radius: 14px;
-  font-size: 0.88rem;
-  font-weight: 800;
-  cursor: pointer;
-  box-shadow: 0 4px 14px rgba(0, 113, 227, 0.08);
-  transition: all 0.22s ease;
-}
-
-.btn-load-more:hover {
-  background: #eff6ff;
-  border-color: #0071e3;
-  transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(0, 113, 227, 0.16);
-}
-
-.load-more-badge {
-  background: #eff6ff;
-  color: #0071e3;
-  font-size: 0.72rem;
-  font-weight: 800;
-  padding: 3px 8px;
-  border-radius: 9999px;
-  border: 1px solid #bfdbfe;
-}
-
-/* Facilitadores Grid & Focused Banner */
-.focused-facilitator-banner {
-  margin-bottom: 24px;
-  border: 1.5px solid #bfdbfe;
-  background: linear-gradient(135deg, rgba(239, 246, 255, 0.95), rgba(240, 253, 244, 0.9));
-  box-shadow: 0 12px 32px rgba(0, 113, 227, 0.08);
-}
-
-.focused-fac-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 16px;
-  margin-bottom: 18px;
-}
-
-.focused-fac-left {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.focused-avatar {
-  width: 58px;
-  height: 58px;
-  border-radius: 18px;
-  background: linear-gradient(135deg, #059669, #10b981);
-  color: white;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.5rem;
-  font-weight: 800;
-  box-shadow: 0 6px 18px rgba(16, 185, 129, 0.3);
-}
-
-.fac-tag-badge {
-  font-size: 0.7rem;
-  font-weight: 800;
-  color: #059669;
-  letter-spacing: 0.5px;
-}
-
-.focused-fac-name {
-  font-size: 1.35rem;
-  font-weight: 800;
-  color: #0f172a;
-  margin: 2px 0 0 0;
-}
-
-.focused-fac-email {
-  font-size: 0.85rem;
-  color: #64748b;
-}
-
-.btn-clear-selection {
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  color: #475569;
-  padding: 8px 14px;
-  border-radius: 10px;
-  font-weight: 700;
-  font-size: 0.82rem;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.btn-clear-selection:hover {
-  background: #f1f5f9;
-  color: #0f172a;
-}
-
-.focused-fac-kpis-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
-  background: #ffffff;
-  padding: 16px;
-  border-radius: 16px;
-  border: 1px solid rgba(226, 232, 240, 0.9);
-  text-align: center;
-}
-
-.f-kpi-val {
-  font-size: 1.35rem;
-  font-weight: 800;
-  color: #0071e3;
-  display: block;
-}
-
-.f-kpi-lbl {
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: #64748b;
-  text-transform: uppercase;
-}
-
-.facilitadores-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 20px;
-}
-
-.facilitador-stat-card {
-  padding: 24px;
+  padding: 20px 24px;
   border-radius: 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  background: rgba(255, 255, 255, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.95);
-  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.04);
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(24px) saturate(190%);
+  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
 }
 
-.facilitador-stat-card.is-active-card {
-  border: 2px solid #0071e3;
-  box-shadow: 0 12px 32px rgba(0, 113, 227, 0.15);
-}
+.bento-header-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.bento-header-left { display: flex; align-items: center; gap: 16px; min-width: 0; flex: 1 1 320px; }
 
-.fac-card-header {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.fac-avatar {
-  width: 52px;
-  height: 52px;
+.inst-avatar-glass {
+  width: 54px;
+  height: 54px;
   border-radius: 16px;
-  background: linear-gradient(135deg, #059669, #10b981);
-  color: white;
+  background: linear-gradient(135deg, #0071e3 0%, #3b82f6 52%, #10b981 100%);
+  color: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
+  font-size: 1.15rem;
   font-weight: 800;
-  font-size: 1.3rem;
-  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.25);
-}
-
-.fac-meta {
-  display: flex;
-  flex-direction: column;
-}
-
-.fac-name { font-size: 1.15rem; font-weight: 800; color: #0f172a; margin: 0; }
-.fac-email { font-size: 0.82rem; color: #64748b; }
-.fac-id-badge { font-size: 0.72rem; color: #94a3b8; font-weight: 600; }
-
-.fac-metrics-row {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  background: rgba(248, 250, 252, 0.9);
-  border: 1px solid rgba(226, 232, 240, 0.85);
-  border-radius: 14px;
-  padding: 12px;
-  text-align: center;
-}
-
-.f-val { font-size: 1.1rem; font-weight: 800; color: #0071e3; display: block; }
-.f-lbl { font-size: 0.68rem; font-weight: 700; color: #64748b; text-transform: uppercase; }
-
-.fac-rooms-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.fac-rooms-title { font-size: 0.8rem; font-weight: 700; color: #475569; }
-
-.rooms-chips-wrap {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.room-chip-btn {
-  background: rgba(239, 246, 255, 0.95);
-  border: 1px solid rgba(191, 219, 254, 0.9);
-  color: #0071e3;
-  padding: 6px 12px;
-  border-radius: 8px;
-  font-size: 0.8rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.room-chip-btn:hover {
-  background: #0071e3;
-  color: white;
-  box-shadow: 0 4px 12px rgba(0, 113, 227, 0.2);
-}
-
-.fac-no-rooms { font-size: 0.82rem; color: #94a3b8; font-style: italic; }
-
-.fac-card-footer {
-  margin-top: auto;
-  padding-top: 8px;
-}
-
-.btn-fac-drill {
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 10px 14px;
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  border-radius: 12px;
-  color: #0071e3;
-  font-weight: 700;
-  font-size: 0.82rem;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.btn-fac-drill:hover {
-  background: #0071e3;
-  color: #ffffff;
-  box-shadow: 0 4px 14px rgba(0, 113, 227, 0.25);
-}
-
-/* ============================================================ */
-/* ABA 3: SALAS & TURMAS VR - DESIGN EXTREMAMENTE REFINADO      */
-/* ============================================================ */
-.salas-detailed-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
-  gap: 24px;
-}
-
-.sala-detailed-card {
-  padding: 26px;
-  border-radius: 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(28px) saturate(200%);
-  -webkit-backdrop-filter: blur(28px) saturate(200%);
-  border: 1.5px solid rgba(255, 255, 255, 0.95);
-  box-shadow: 0 12px 36px rgba(15, 23, 42, 0.05);
-  transition: all 0.28s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.sala-detailed-card:hover {
-  transform: translateY(-4px);
-  background: #ffffff;
-  border-color: rgba(191, 219, 254, 0.95);
-  box-shadow: 0 20px 45px rgba(0, 113, 227, 0.12);
-}
-
-.sala-det-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 16px;
-}
-
-.sala-det-info {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-
-.sala-tag-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.premium-badge-vr {
-  font-size: 0.72rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  padding: 4px 10px;
-  border-radius: 8px;
-  background: linear-gradient(135deg, #eff6ff, #dbeafe);
-  color: #0071e3;
-  border: 1px solid #bfdbfe;
-  white-space: nowrap;
-}
-
-.premium-badge-target {
-  font-size: 0.72rem;
-  font-weight: 700;
-  padding: 4px 10px;
-  border-radius: 8px;
-  background: #f8fafc;
-  color: #334155;
-  border: 1px solid #e2e8f0;
-  white-space: nowrap;
-}
-
-.premium-badge-fac {
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: #059669;
-  background: #ecfdf5;
-  padding: 4px 10px;
-  border-radius: 8px;
-  border: 1px solid #a7f3d0;
-  white-space: nowrap;
-}
-
-.sala-det-title {
-  font-size: 1.35rem;
-  font-weight: 800;
-  color: #0f172a;
-  margin: 2px 0 0 0;
-  letter-spacing: -0.4px;
-  word-break: break-word;
-  overflow-wrap: break-word;
-}
-
-.sala-date { font-size: 0.78rem; color: #94a3b8; font-weight: 500; }
-
-.sala-quick-kpi {
-  background: linear-gradient(135deg, #eff6ff, #f0fdf4);
-  border: 1.5px solid #bfdbfe;
-  padding: 10px 18px;
-  border-radius: 16px;
-  text-align: center;
-  box-shadow: 0 4px 14px rgba(0, 113, 227, 0.08);
+  box-shadow: 0 8px 20px rgba(0, 113, 227, 0.25);
   flex-shrink: 0;
 }
 
-.kpi-num { font-size: 1.45rem; font-weight: 800; color: #0071e3; display: block; line-height: 1.1; }
-.kpi-lbl { font-size: 0.68rem; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; }
+.header-titles { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.role-badge-glass {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-size: 0.71rem;
+  font-weight: 700;
+  background: rgba(239, 246, 255, 0.95);
+  border: 1px solid rgba(191, 219, 254, 0.95);
+  color: #0071e3;
+  align-self: flex-start;
+}
+.pulse-dot { width: 6px; height: 6px; border-radius: 50%; background: #0071e3; }
+.inst-welcome-title { margin: 0; font-size: 1.42rem; font-weight: 800; color: #0f172a; letter-spacing: -0.5px; }
+.inst-welcome-sub { margin: 0; font-size: 0.86rem; color: #64748b; }
 
-/* 3D Geometry Matrix */
-.room-geometry-preview {
-  background: linear-gradient(135deg, rgba(248, 250, 252, 0.95), rgba(241, 245, 249, 0.9));
-  border: 1.5px solid rgba(226, 232, 240, 0.9);
-  border-radius: 16px;
-  padding: 14px 18px;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px 16px;
+.bento-header-actions { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.icon-svg { width: 15px; height: 15px; flex-shrink: 0; }
+
+.btn-action-glass, .btn-primary-gradient {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 13px;
+  border-radius: 11px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.geo-item { display: flex; align-items: center; gap: 8px; font-size: 0.84rem; }
-.geo-icon { font-size: 1.1rem; }
-.geo-label { color: #64748b; font-weight: 600; }
-.geo-val { color: #0f172a; font-weight: 800; }
+.btn-action-glass { background: rgba(255, 255, 255, 0.9); border: 1px solid rgba(203, 213, 225, 0.9); color: #334155; }
+.btn-action-glass:hover:not(:disabled) { background: #ffffff; border-color: #93c5fd; color: #0071e3; }
+.btn-action-glass:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-action-glass.is-spinning .icon-svg { animation: spinSmooth 0.85s linear infinite; }
+@keyframes spinSmooth { to { transform: rotate(360deg); } }
 
-/* Room Performance Summary */
-.room-performance-summary {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
+.btn-primary-gradient {
+  background: linear-gradient(135deg, #0071e3 0%, #2563eb 100%);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(0, 113, 227, 0.24);
+}
+.btn-primary-gradient:hover:not(:disabled) { box-shadow: 0 10px 22px rgba(0, 113, 227, 0.32); }
+.btn-primary-gradient:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Barra de Filtros Globais */
+.global-filters-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(248, 250, 252, 0.9);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+}
+
+.filter-field { display: flex; flex-direction: column; gap: 3px; min-width: 150px; flex: 1 1 150px; }
+.filter-field label { font-size: 0.69rem; font-weight: 700; text-transform: uppercase; color: #64748b; letter-spacing: 0.35px; }
+
+.filter-select, .filter-select-sm {
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(203, 213, 225, 0.9);
   background: #ffffff;
-  border: 1.5px solid rgba(226, 232, 240, 0.9);
-  border-radius: 16px;
-  padding: 14px 12px;
-  text-align: center;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.02);
+  font-size: 0.81rem;
+  font-weight: 600;
+  color: #0f172a;
+  outline: none;
+}
+.filter-select:focus, .filter-select-sm:focus { border-color: #0071e3; }
+
+.active-intent-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  border: 1px solid #93c5fd;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 0.78rem;
+  cursor: pointer;
 }
 
-.perf-val { font-size: 1.08rem; font-weight: 800; color: #0f172a; display: block; }
-.perf-lbl { font-size: 0.68rem; font-weight: 700; color: #64748b; text-transform: uppercase; margin-top: 2px; }
+.btn-clear-global {
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #dc2626;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
 
-.room-students-section {
+/* Segmented Tabs */
+.analytics-segmented-nav {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 14px;
+  background: rgba(241, 245, 249, 0.92);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  align-self: flex-start;
+}
+
+.seg-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: #64748b;
+  font-size: 0.83rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+.seg-nav-btn:hover { color: #0f172a; }
+.seg-nav-btn.active { background: #ffffff; color: #0071e3; box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08); }
+.seg-count { font-size: 0.71rem; font-weight: 700; padding: 1px 7px; border-radius: 9999px; background: rgba(148, 163, 184, 0.2); color: #475569; }
+.seg-nav-btn.active .seg-count { background: rgba(0, 113, 227, 0.12); color: #0071e3; }
+
+/* Insights Strip */
+.insights-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.insight-pill-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 15px;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
+}
+.insight-icon { font-size: 1.3rem; flex-shrink: 0; }
+.insight-texts { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.insight-kicker { font-size: 0.69rem; font-weight: 700; text-transform: uppercase; color: #0071e3; letter-spacing: 0.35px; }
+.insight-value { font-size: 0.8rem; font-weight: 600; color: #0f172a; line-height: 1.3; }
+
+/* KPI Bento Grid */
+.kpi-bento-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.kpi-bento-card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 7px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.04);
+  min-width: 0;
+  overflow: hidden;
 }
+.kpi-card-top { display: flex; align-items: center; justify-content: space-between; }
+.kpi-label { font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: #64748b; }
+.kpi-icon-box { width: 32px; height: 32px; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+.kpi-icon-box svg { width: 16px; height: 16px; }
+.kpi-icon-box.blue { background: #eff6ff; color: #0071e3; border: 1px solid #bfdbfe; }
+.kpi-icon-box.emerald { background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; }
+.kpi-icon-box.purple { background: #f5f3ff; color: #7c3aed; border: 1px solid #ddd6fe; }
+.kpi-icon-box.amber { background: #fffbeb; color: #d97706; border: 1px solid #fde68a; }
+.kpi-number { font-size: 1.68rem; font-weight: 800; color: #0f172a; line-height: 1.05; letter-spacing: -0.6px; }
+.kpi-sub { margin: 0; font-size: 0.77rem; color: #64748b; }
 
-.r-stud-title { font-size: 0.82rem; font-weight: 800; color: #334155; }
+/* Tab Stack */
+.tab-content-stack { display: flex; flex-direction: column; gap: 16px; }
+.tab-fade-enter-active, .tab-fade-leave-active { transition: opacity 0.18s ease; }
+.tab-fade-enter-from, .tab-fade-leave-to { opacity: 0; }
 
-.students-chips-list {
+/* Charts 2x2 */
+.charts-bento-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+
+.glass-panel {
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(22px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  border-radius: 20px;
+  padding: 20px 22px;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.04);
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  max-height: 130px;
-  overflow-y: auto;
-  padding: 2px;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
 }
 
-.student-enrolled-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  border-radius: 9999px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  background: #f8fafc;
-  border: 1px solid #cbd5e1;
-  color: #475569;
-  transition: all 0.2s ease;
-  white-space: nowrap;
-}
+.card-head-flex { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.card-title { margin: 0; font-size: 1.02rem; font-weight: 800; color: #0f172a; }
+.card-sub { margin: 2px 0 0 0; font-size: 0.78rem; color: #64748b; }
+.pill-counter { font-size: 0.73rem; font-weight: 700; color: #0071e3; background: #eff6ff; border: 1px solid #bfdbfe; padding: 3px 10px; border-radius: 9999px; white-space: nowrap; }
 
-.student-enrolled-pill.has-played {
-  background: #ecfdf5;
-  border-color: #a7f3d0;
-  color: #059669;
-  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.15);
-}
-
-.st-dot { width: 7px; height: 7px; border-radius: 50%; background: #94a3b8; }
-.student-enrolled-pill.has-played .st-dot { background: #10b981; box-shadow: 0 0 6px #10b981; }
-.st-status { font-size: 0.7rem; font-weight: 800; opacity: 0.9; }
-
-.room-students-section.vr-scenario-section {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+/* Comparativo de Cenários */
+.scenarios-compare-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 12px; }
+.scenario-compare-card {
+  padding: 14px 16px;
   border-radius: 14px;
-  padding: 12px 14px;
-}
-
-.r-stud-header-left {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.r-stud-icon {
-  font-size: 1.1rem;
-}
-
-.r-stud-tags-breakdown {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.mini-cond-tag {
-  font-size: 0.68rem;
-  font-weight: 800;
-  padding: 2px 7px;
-  border-radius: 6px;
-  text-transform: uppercase;
-}
-
-.mini-cond-tag.cond-tea {
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  color: #1d4ed8;
-}
-
-.mini-cond-tag.cond-tea {
-  background: #eff6ff;
-  border: 1.5px solid #bfdbfe;
-  color: #1d4ed8;
-  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.12);
-}
-
-.mini-cond-tag.cond-tdah {
-  background: #fffbeb;
-  border: 1.5px solid #fde68a;
-  color: #b45309;
-  box-shadow: 0 2px 6px rgba(245, 158, 11, 0.12);
-}
-
-.vr-student-enrolled-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  border-radius: 9999px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  background: #ffffff;
-  border: 1.5px solid #cbd5e1;
-  color: #334155;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-  white-space: nowrap;
-}
-
-.vr-student-enrolled-pill:hover {
-  transform: translateY(-1px);
-}
-
-/* Aluno Típico (Simples, limpo e sem aviso) */
-.vr-student-enrolled-pill.is-tipico {
-  background: #ffffff;
-  border: 1.5px solid #e2e8f0;
-  color: #334155;
-}
-
-/* Aluno com TEA (Destaque Visual com Borda e Badge Azul Vibrante) */
-.vr-student-enrolled-pill.is-tea {
-  background: #eff6ff;
-  border: 1.5px solid #2563eb;
-  color: #1d4ed8;
-  font-weight: 800;
-  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.18);
-}
-
-.vr-student-enrolled-pill.is-tea .st-dot {
-  background: #2563eb;
-  box-shadow: 0 0 6px rgba(37, 99, 235, 0.6);
-}
-
-/* Aluno com TDAH (Destaque Visual com Borda e Badge Âmbar Vibrante) */
-.vr-student-enrolled-pill.is-tdah {
-  background: #fffbeb;
-  border: 1.5px solid #f59e0b;
-  color: #b45309;
-  font-weight: 800;
-  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.2);
-}
-
-.vr-student-enrolled-pill.is-tdah .st-dot {
-  background: #f59e0b;
-  box-shadow: 0 0 6px rgba(245, 158, 11, 0.6);
-}
-
-.st-cond-badge {
-  font-size: 0.68rem;
-  font-weight: 900;
-  padding: 2px 7px;
-  border-radius: 9999px;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
-  line-height: 1.2;
-}
-
-.st-cond-badge.badge-tea {
-  background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%);
-  color: #ffffff;
-  box-shadow: 0 2px 5px rgba(37, 99, 235, 0.35);
-}
-
-.st-cond-badge.badge-tdah {
-  background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%);
-  color: #ffffff;
-  box-shadow: 0 2px 5px rgba(217, 119, 6, 0.35);
-}
-
-.modal-vr-students-box {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 16px;
-  padding: 16px 20px;
+  background: rgba(248, 250, 252, 0.9);
+  border: 1px solid rgba(226, 232, 240, 0.9);
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
+.sc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sc-badge, .sc-badge-sm { font-size: 0.72rem; font-weight: 800; padding: 3px 9px; border-radius: 9999px; }
+.sc-badge-sm { font-size: 0.68rem; padding: 2px 7px; }
+.sc-both { background: #f5f3ff; color: #6d28d9; border: 1px solid #ddd6fe; }
+.sc-tea { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+.sc-tdah { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+.sc-padrao { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+.sc-sessions { font-size: 0.75rem; font-weight: 700; color: #64748b; }
 
-.modal-vr-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-}
+.sc-metrics-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.sc-metric { display: flex; flex-direction: column; padding: 7px 9px; border-radius: 10px; background: #ffffff; border: 1px solid #e2e8f0; }
+.sc-metric strong { font-size: 0.9rem; color: #0f172a; }
+.sc-metric strong.positive-pct { color: #059669; }
+.sc-metric span { font-size: 0.68rem; color: #64748b; }
 
-.m-vr-left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
+/* Toolbars */
+.panel-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.toolbar-right-filters { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: 1 1 340px; justify-content: flex-end; }
+.filter-chips-bar { display: inline-flex; gap: 4px; padding: 3px; border-radius: 10px; background: rgba(241, 245, 249, 0.9); border: 1px solid #e2e8f0; flex-wrap: wrap; }
+.f-chip { border: none; background: transparent; padding: 5px 10px; border-radius: 7px; font-size: 0.75rem; font-weight: 700; color: #64748b; cursor: pointer; }
+.f-chip.active { background: #ffffff; color: #0071e3; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08); }
 
-.m-vr-icon {
-  font-size: 1.2rem;
-}
+.search-input-wrap { position: relative; display: flex; align-items: center; flex: 1 1 220px; max-width: 320px; }
+.search-svg { position: absolute; left: 11px; width: 15px; height: 15px; color: #94a3b8; pointer-events: none; }
+.search-input-glass { width: 100%; padding: 8px 12px 8px 34px; border-radius: 10px; border: 1px solid rgba(203, 213, 225, 0.9); background: #ffffff; font-size: 0.82rem; color: #0f172a; outline: none; }
+.search-input-glass:focus { border-color: #0071e3; }
 
-.m-vr-title {
-  font-size: 0.9rem;
-  font-weight: 800;
-  color: #1e293b;
-}
+/* Explorador de Sessões e Participantes (sem falsos hovers) */
+.compact-rows-list { display: flex; flex-direction: column; gap: 8px; }
 
-.modal-vr-tags {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.modal-vr-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  max-height: 140px;
-  overflow-y: auto;
-}
-
-.btn-view-room-sessions {
+.compact-session-row {
   width: 100%;
-  display: flex;
-  justify-content: space-between;
+  text-align: left;
+  display: grid;
+  grid-template-columns: 1.2fr auto 1.2fr auto;
   align-items: center;
-  padding: 12px 18px;
-  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
-  border: 1.5px solid #bfdbfe;
-  color: #0071e3;
-  font-weight: 800;
-  font-size: 0.9rem;
-  border-radius: 14px;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 13px;
+  background: rgba(248, 250, 252, 0.88);
+  border: 1px solid rgba(226, 232, 240, 0.9);
   cursor: pointer;
-  box-shadow: 0 4px 14px rgba(0, 113, 227, 0.1);
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
+.compact-session-row:hover { background: #ffffff; border-color: #93c5fd; }
 
-.btn-view-room-sessions:hover {
-  background: #0071e3;
-  color: #ffffff;
-  border-color: #0071e3;
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(0, 113, 227, 0.25);
-}
-
-/* ============================================================ */
-/* ABA 4: DESEMPENHO DOS ALUNOS - DESIGN PREMIUM GLASSMORPHIC   */
-/* ============================================================ */
-.alunos-cards-grid {
+.compact-student-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
-  gap: 24px;
+  grid-template-columns: 1.2fr auto 1fr auto;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  border-radius: 13px;
+  background: rgba(248, 250, 252, 0.88);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
+.compact-student-row.is-clickable { cursor: pointer; }
+.compact-student-row.is-clickable:hover { background: #ffffff; border-color: #93c5fd; }
 
-.aluno-stat-card {
-  padding: 26px;
-  border-radius: 24px;
+.sess-col-user { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.row-avatar-sm { width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg, #0071e3, #10b981); color: #ffffff; font-size: 0.84rem; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.row-text-stack { display: flex; flex-direction: column; min-width: 0; }
+.row-primary-txt { font-size: 0.86rem; font-weight: 700; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row-secondary-txt { font-size: 0.73rem; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.sess-col-scenario { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cat-pred-pill { font-size: 0.69rem; font-weight: 700; padding: 2px 7px; border-radius: 9999px; }
+
+.sess-col-intents { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.mini-intent-pill { font-size: 0.71rem; font-weight: 600; padding: 2px 8px; border-radius: 7px; border: 1px solid; white-space: nowrap; }
+.more-intents-tag { font-size: 0.71rem; font-weight: 700; color: #64748b; }
+.no-intents-muted { font-size: 0.74rem; color: #94a3b8; }
+
+.sess-col-meta { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.duration-pill { font-size: 0.73rem; font-weight: 700; color: #047857; background: #ecfdf5; padding: 3px 8px; border-radius: 7px; }
+.rate-pill { font-size: 0.73rem; font-weight: 700; color: #1d4ed8; background: #eff6ff; padding: 3px 7px; border-radius: 7px; }
+.date-muted { font-size: 0.73rem; color: #64748b; white-space: nowrap; }
+.row-arrow { font-weight: 800; color: #0071e3; }
+
+.student-metrics-inline { display: flex; align-items: center; gap: 6px; }
+.st-kpi-pill { font-size: 0.73rem; color: #334155; background: #ffffff; border: 1px solid #e2e8f0; padding: 3px 8px; border-radius: 7px; white-space: nowrap; }
+
+.student-profile-bar-col { min-width: 140px; }
+.mini-stacked-profile { display: flex; height: 8px; width: 100%; border-radius: 9999px; overflow: hidden; background: #e2e8f0; gap: 1px; }
+.mini-stack-seg { height: 100%; }
+
+.student-action-col { display: flex; justify-content: flex-end; }
+.btn-history-sm { padding: 6px 11px; border-radius: 9px; border: 1px solid #bfdbfe; background: #eff6ff; color: #0071e3; font-size: 0.75rem; font-weight: 700; cursor: pointer; }
+.pending-badge-neutral { font-size: 0.73rem; font-weight: 600; color: #94a3b8; padding: 4px 10px; border-radius: 8px; background: #f1f5f9; }
+
+/* Salas Grid */
+.salas-compact-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.sala-compact-card {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(28px) saturate(200%);
-  -webkit-backdrop-filter: blur(28px) saturate(200%);
-  border: 1.5px solid rgba(255, 255, 255, 0.95);
-  box-shadow: 0 12px 36px rgba(15, 23, 42, 0.05);
-  transition: all 0.28s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.aluno-stat-card:hover {
-  transform: translateY(-4px);
-  background: #ffffff;
-  border-color: rgba(191, 219, 254, 0.95);
-  box-shadow: 0 20px 45px rgba(0, 113, 227, 0.12);
-}
-
-.aluno-card-top {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.aluno-avatar-lg {
-  width: 56px;
-  height: 56px;
-  border-radius: 18px;
-  background: linear-gradient(135deg, #0071e3 0%, #3b82f6 100%);
-  color: white;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 800;
-  font-size: 1.4rem;
-  box-shadow: 0 6px 18px rgba(0, 113, 227, 0.28);
-  flex-shrink: 0;
-}
-
-.aluno-info-box {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.aluno-name { 
-  font-size: 1.25rem; 
-  font-weight: 800; 
-  color: #0f172a; 
-  margin: 0; 
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  letter-spacing: -0.4px;
-}
-
-.aluno-email { 
-  font-size: 0.84rem; 
-  color: #64748b; 
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.aluno-id-tag { 
-  font-size: 0.72rem; 
-  color: #94a3b8; 
-  font-weight: 700; 
-  margin-top: 2px;
-}
-
-.aluno-kpis-row {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  background: #ffffff;
-  border: 1.5px solid rgba(226, 232, 240, 0.9);
+  gap: 11px;
+  padding: 16px 18px;
   border-radius: 16px;
-  padding: 14px 10px;
-  text-align: center;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.02);
+  background: rgba(248, 250, 252, 0.88);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+  min-width: 0;
+  overflow: hidden;
 }
+.sala-compact-card:hover { background: #ffffff; border-color: #93c5fd; }
 
-.a-val { font-size: 1.1rem; font-weight: 800; color: #0071e3; display: block; }
-.a-lbl { font-size: 0.68rem; font-weight: 700; color: #64748b; text-transform: uppercase; margin-top: 2px; }
+.sala-c-head { display: flex; justify-content: space-between; gap: 12px; }
+.sala-c-titles { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.sala-c-badges { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.badge-target { font-size: 0.72rem; color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe; padding: 2px 8px; border-radius: 7px; }
+.badge-archived { font-size: 0.69rem; font-weight: 700; color: #64748b; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 2px 7px; border-radius: 7px; }
+.sala-c-name { margin: 0; font-size: 1rem; font-weight: 800; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sala-c-meta { font-size: 0.76rem; color: #64748b; }
 
-.aluno-intents-breakdown {
+.sala-c-pct-box { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; }
+.sala-c-pct { font-size: 1.22rem; font-weight: 800; color: #0071e3; line-height: 1; }
+.sala-c-pct-lbl { font-size: 0.68rem; color: #64748b; }
+.sala-c-progress-track { width: 100%; height: 6px; border-radius: 9999px; background: #e2e8f0; overflow: hidden; }
+.sala-c-progress-fill { height: 100%; border-radius: 9999px; background: linear-gradient(90deg, #0071e3, #10b981); }
+
+.fac-mini-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.mini-kpi { display: flex; flex-direction: column; align-items: center; padding: 7px 4px; border-radius: 10px; background: #ffffff; border: 1px solid #e2e8f0; }
+.mini-kpi strong { font-size: 0.85rem; color: #0f172a; }
+.mini-kpi span { font-size: 0.67rem; color: #64748b; }
+
+.sala-c-chips-summary { display: flex; gap: 6px; flex-wrap: wrap; }
+.summary-chip { font-size: 0.72rem; font-weight: 600; color: #475569; background: #ffffff; border: 1px solid #e2e8f0; padding: 3px 8px; border-radius: 7px; }
+
+.btn-card-action {
+  margin-top: auto;
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.intents-header-label { font-size: 0.8rem; font-weight: 800; color: #334155; }
-
-.aluno-intents-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.aluno-intent-pill {
-  font-size: 0.78rem;
-  padding: 4px 10px;
-  border-radius: 8px;
-  font-weight: 700;
-  border: 1px solid rgba(0, 0, 0, 0.06);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02);
-  white-space: nowrap;
-}
-
-.no-intents-text { font-size: 0.78rem; color: #94a3b8; font-style: italic; }
-
-.aluno-rooms-visited {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.rooms-visited-label { font-size: 0.8rem; font-weight: 800; color: #334155; }
-
-.rooms-visited-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.r-visited-pill {
-  background: #f1f5f9;
-  color: #1e293b;
-  font-size: 0.78rem;
-  font-weight: 700;
-  padding: 4px 10px;
-  border-radius: 8px;
-  border: 1px solid #cbd5e1;
-  white-space: nowrap;
-}
-
-.no-rooms-visited { font-size: 0.78rem; color: #94a3b8; font-style: italic; }
-
-.btn-view-aluno-sessions {
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: 12px 18px;
-  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
-  border: 1.5px solid #bfdbfe;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid #bfdbfe;
+  background: #ffffff;
   color: #0071e3;
-  font-weight: 800;
-  font-size: 0.88rem;
-  border-radius: 14px;
+  font-size: 0.78rem;
+  font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 4px 14px rgba(0, 113, 227, 0.1);
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
+.btn-card-action:hover { background: #0071e3; color: #ffffff; border-color: #0071e3; }
 
-.btn-view-aluno-sessions:hover {
-  background: #0071e3;
-  color: white;
-  border-color: #0071e3;
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(0, 113, 227, 0.25);
-}
+/* Pagination & Empty */
+.pagination-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid rgba(226, 232, 240, 0.75); }
+.pagination-info { font-size: 0.78rem; color: #64748b; }
+.pagination-btns { display: flex; align-items: center; gap: 8px; }
+.pg-btn { padding: 5px 11px; border-radius: 9px; border: 1px solid #cbd5e1; background: #ffffff; color: #334155; font-size: 0.76rem; font-weight: 700; cursor: pointer; }
+.pg-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.pg-status { font-size: 0.78rem; font-weight: 700; color: #334155; }
 
-/* ============================================================ */
-/* MODALS APPLE GLASS & MODAL SESSIONS LIST (ZERO JITTER)       */
-/* ============================================================ */
+.empty-workspace { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 32px 16px; gap: 6px; color: #64748b; font-size: 0.85rem; }
+.empty-workspace span { font-size: 1.8rem; }
+
+/* Modais */
 .modal-overlay {
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vw;
-  height: 100vh;
-  background: rgba(15, 23, 42, 0.45);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  z-index: 20000;
+  inset: 0;
+  z-index: 10500;
+  background: rgba(15, 23, 42, 0.42);
+  backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 20px;
 }
-
-.modal-overlay.modal-overlay-detail {
-  z-index: 20100;
-  background: rgba(15, 23, 42, 0.6);
-}
+.modal-overlay-detail { z-index: 11000; }
 
 .modal-glass-container {
-  width: 100%;
-  max-width: 620px;
-  max-height: 90vh;
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(36px);
-  border: 1.5px solid rgba(255, 255, 255, 0.98);
-  border-radius: 24px;
-  box-shadow: 0 24px 70px rgba(15, 23, 42, 0.18);
+  width: min(620px, 100%);
+  max-height: 88vh;
+  background: rgba(255, 255, 255, 0.96);
+  border-radius: 22px;
+  border: 1px solid #ffffff;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  animation: modalScaleUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  padding: 22px 28px;
-  border-bottom: 1px solid rgba(226, 232, 240, 0.8);
-}
+.glass-modal-enter-active, .glass-modal-leave-active { transition: opacity 0.2s ease; }
+.glass-modal-enter-from, .glass-modal-leave-to { opacity: 0; }
 
-.modal-title-wrapper {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
+.modal-header { padding: 18px 22px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.modal-tag { font-size: 0.69rem; font-weight: 800; color: #0071e3; letter-spacing: 0.5px; }
+.modal-title { margin: 2px 0 0 0; font-size: 1.15rem; font-weight: 800; color: #0f172a; }
+.close-btn { width: 32px; height: 32px; border-radius: 10px; border: 1px solid #e2e8f0; background: #f8fafc; font-size: 1.25rem; cursor: pointer; }
 
-.modal-tag {
-  font-size: 0.7rem;
-  font-weight: 800;
-  color: #0071e3;
-  letter-spacing: 0.6px;
-}
+.modal-body { padding: 18px 22px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+.modal-kpis-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.modal-kpis-strip.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.modal-kpi-box { padding: 10px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; display: flex; flex-direction: column; gap: 2px; }
+.mk-val { font-size: 1.05rem; font-weight: 800; color: #0f172a; }
+.mk-val-sm { font-size: 0.86rem; font-weight: 700; color: #0f172a; }
+.mk-lbl { font-size: 0.69rem; font-weight: 700; color: #64748b; text-transform: uppercase; }
 
-.modal-title {
-  font-size: 1.35rem;
-  font-weight: 800;
-  color: #0f172a;
-  margin: 0;
-}
+.section-subtitle { margin: 0; font-size: 0.92rem; font-weight: 700; color: #0f172a; }
+.modal-vr-students-box { padding: 12px 14px; border-radius: 14px; background: #f8fafc; border: 1px solid #e2e8f0; display: flex; flex-direction: column; gap: 8px; }
+.modal-vr-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.m-vr-title { font-size: 0.8rem; font-weight: 700; color: #334155; }
+.modal-vr-tags { display: flex; gap: 6px; }
+.mini-cond-tag { font-size: 0.7rem; font-weight: 700; padding: 2px 8px; border-radius: 9999px; }
+.mini-cond-tag.cond-tea { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+.mini-cond-tag.cond-tdah { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+.modal-vr-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 
-.close-btn {
-  background: rgba(241, 245, 249, 0.8);
-  border: 1px solid rgba(226, 232, 240, 0.8);
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  font-size: 1.3rem;
-  color: #64748b;
-  cursor: pointer;
-  display: flex;
+.student-enrolled-pill, .vr-student-enrolled-pill {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  transition: all 0.2s ease;
-}
-
-.close-btn:hover {
-  background: #fee2e2;
-  color: #ef4444;
-}
-
-.modal-body {
-  padding: 24px 28px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.session-modal-hero {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  background: rgba(241, 245, 249, 0.85);
-  border-radius: 16px;
-  padding: 16px;
-  border: 1px solid rgba(226, 232, 240, 0.9);
-}
-
-.hero-avatar {
-  width: 52px;
-  height: 52px;
-  border-radius: 16px;
-  background: linear-gradient(135deg, #0071e3, #10b981);
-  color: white;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.4rem;
-  font-weight: 800;
-  box-shadow: 0 4px 14px rgba(0, 113, 227, 0.25);
-}
-
-.hero-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.hero-name { font-size: 1.15rem; font-weight: 800; color: #0f172a; }
-.hero-email { font-size: 0.82rem; color: #64748b; }
-.hero-room { font-size: 0.82rem; color: #475569; margin-top: 2px; }
-
-.session-meta-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-}
-
-.meta-box {
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  font-size: 0.74rem;
+  font-weight: 600;
   background: #ffffff;
-  border: 1.5px solid rgba(226, 232, 240, 0.9);
-  border-radius: 12px;
-  padding: 12px;
-  text-align: center;
+  border: 1px solid #cbd5e1;
+  color: #334155;
 }
+.student-enrolled-pill.has-played { background: #ecfdf5; border-color: #86efac; color: #15803d; }
+.st-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.st-status { font-size: 0.69rem; opacity: 0.85; }
+.vr-student-enrolled-pill.is-tea { background: #eff6ff; border-color: #93c5fd; color: #1e40af; }
+.vr-student-enrolled-pill.is-tdah { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
+.st-cond-badge { font-size: 0.68rem; font-weight: 800; }
 
-.meta-lbl { font-size: 0.68rem; font-weight: 700; color: #64748b; text-transform: uppercase; display: block; }
-.meta-val { font-size: 1.05rem; font-weight: 800; color: #0f172a; margin-top: 2px; display: block; }
-
-.section-subtitle {
-  font-size: 0.96rem;
-  font-weight: 800;
-  color: #0f172a;
-  margin: 0;
-}
-
-.intents-modal-list {
+.modal-sessions-scroll-list { display: flex; flex-direction: column; gap: 10px; max-height: 310px; overflow-y: auto; }
+.modal-session-card-glass {
+  width: 100%;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 13px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  cursor: pointer;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
+.modal-session-card-glass:hover { background: #ffffff; border-color: #93c5fd; }
 
-.intent-modal-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  background: #ffffff;
-  border: 1px solid rgba(226, 232, 240, 0.8);
-  border-left: 4px solid #0071e3;
-  padding: 10px 14px;
-  border-radius: 10px;
-}
+.m-sess-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.m-sess-user { display: flex; align-items: center; gap: 10px; }
+.m-sess-avatar, .m-sess-avatar-room { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, #0071e3, #10b981); color: #ffffff; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.m-sess-user-text { display: flex; flex-direction: column; }
+.m-sess-name { font-size: 0.86rem; font-weight: 700; color: #0f172a; }
+.m-sess-date { font-size: 0.72rem; color: #64748b; }
+.m-sess-time-badge { font-size: 0.74rem; font-weight: 700; color: #047857; background: #ecfdf5; padding: 3px 8px; border-radius: 7px; }
+.m-sess-intents { display: flex; flex-wrap: wrap; gap: 5px; }
+.m-intent-chip { font-size: 0.71rem; font-weight: 600; padding: 2px 7px; border-radius: 6px; border: 1px solid; }
+.m-no-intents { font-size: 0.76rem; color: #94a3b8; }
+.m-sess-footer { font-size: 0.74rem; font-weight: 700; color: #0071e3; text-align: right; }
 
+.session-modal-hero { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 14px; background: #f8fafc; border: 1px solid #e2e8f0; }
+.hero-avatar { width: 44px; height: 44px; border-radius: 50%; background: linear-gradient(135deg, #0071e3, #10b981); color: #ffffff; font-size: 1.1rem; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.hero-info { display: flex; flex-direction: column; gap: 2px; }
+.hero-name { font-size: 1rem; font-weight: 800; color: #0f172a; }
+.hero-email { font-size: 0.77rem; color: #64748b; }
+.hero-room { font-size: 0.78rem; color: #334155; }
+
+.session-ped-breakdown { display: flex; flex-direction: column; gap: 7px; padding: 10px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; }
+.ped-box-title { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: #64748b; }
+.ped-pills-wrap { display: flex; flex-wrap: wrap; gap: 6px; }
+.ped-cat-pill { font-size: 0.74rem; font-weight: 600; padding: 3px 9px; border-radius: 9999px; }
+
+.intents-modal-list { display: flex; flex-direction: column; gap: 7px; }
+.intent-modal-row { display: flex; align-items: center; justify-content: space-between; padding: 9px 12px; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid; }
 .intent-row-left { display: flex; align-items: center; gap: 8px; }
-.intent-modal-icon { font-size: 1.1rem; }
-.intent-modal-label { font-size: 0.88rem; font-weight: 700; color: #0f172a; }
-.intent-modal-qty { font-size: 0.95rem; font-weight: 800; }
+.intent-modal-label { display: block; font-size: 0.85rem; font-weight: 700; color: #0f172a; }
+.intent-cat-sub { display: block; font-size: 0.7rem; color: #64748b; }
+.intent-modal-qty { font-size: 0.84rem; font-weight: 800; }
+.empty-hint-text { margin: 0; font-size: 0.8rem; color: #64748b; }
 
-/* Modal Sessions Scroll List & Cards (Zero Transform Jitter) */
-.modal-sessions-scroll-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  max-height: 380px;
-  overflow-y: auto;
-  padding-right: 2px;
-}
-
-.modal-session-card-glass {
-  background: rgba(248, 250, 252, 0.9);
-  border: 1.5px solid rgba(226, 232, 240, 0.9);
-  border-radius: 16px;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  cursor: pointer;
-  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.modal-session-card-glass:hover {
-  background: #ffffff;
-  border-color: #0071e3;
-  box-shadow: 0 4px 18px rgba(0, 113, 227, 0.1);
-}
-
-.m-sess-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-}
-
-.m-sess-user {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-
-.m-sess-avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #0071e3, #10b981);
-  color: white;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 800;
-  font-size: 1rem;
-  flex-shrink: 0;
-  box-shadow: 0 2px 8px rgba(0, 113, 227, 0.2);
-}
-
-.m-sess-avatar-room {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #eff6ff, #dbeafe);
-  border: 1px solid #bfdbfe;
-  color: #0071e3;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.2rem;
-  flex-shrink: 0;
-}
-
-.m-sess-user-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.m-sess-name {
-  font-size: 0.96rem;
-  font-weight: 800;
-  color: #0f172a;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.m-sess-date {
-  font-size: 0.76rem;
-  color: #64748b;
-  font-weight: 500;
-}
-
-.m-sess-time-badge {
-  background: #ecfdf5;
-  color: #059669;
-  border: 1px solid #a7f3d0;
-  padding: 4px 10px;
-  border-radius: 8px;
-  font-weight: 800;
-  font-size: 0.78rem;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.m-sess-intents {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.m-intent-chip {
-  font-size: 0.74rem;
-  padding: 3px 8px;
-  border-radius: 6px;
-  font-weight: 700;
-  border: 1px solid transparent;
-  white-space: nowrap;
-}
-
-.m-no-intents {
-  font-size: 0.76rem;
-  color: #94a3b8;
-  font-style: italic;
-}
-
-.m-sess-footer {
-  margin-top: 2px;
-}
-
-.m-sess-action-hint {
-  font-size: 0.78rem;
-  color: #0071e3;
-  font-weight: 700;
-  transition: all 0.2s ease;
-}
-
-.modal-session-card-glass:hover .m-sess-action-hint {
-  text-decoration: underline;
-}
-
-@keyframes modalScaleUp {
-  from { opacity: 0; transform: scale(0.95) translateY(10px); }
-  to { opacity: 1; transform: scale(1) translateY(0); }
-}
-
-.glass-modal-enter-active, .glass-modal-leave-active {
-  transition: opacity 0.25s ease;
-}
-.glass-modal-enter-from, .glass-modal-leave-to {
-  opacity: 0;
-}
-
-/* ============================================================ */
-/* MEDIA QUERIES FOR FULL MOBILE RESPONSIVENESS                 */
-/* ============================================================ */
 @media (max-width: 1024px) {
-  .charts-dashboard-grid {
+  .kpi-bento-grid, .insights-strip, .charts-bento-grid, .salas-compact-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .charts-bento-grid, .salas-compact-grid, .insights-strip {
     grid-template-columns: 1fr;
   }
-  .salas-detailed-grid, .alunos-cards-grid {
+  .compact-session-row, .compact-student-row {
     grid-template-columns: 1fr;
-  }
-  .sessions-cards-grid {
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 8px;
   }
 }
 
-@media (max-width: 768px) {
-  .profile-hero-glass {
-    padding: 20px 16px;
-    border-radius: 18px;
+@media (max-width: 640px) {
+  .bento-header { padding: 16px; }
+  .bento-header-left { flex-basis: 100%; gap: 12px; }
+  .bento-header-actions { width: 100%; }
+  .bento-header-actions > * { flex: 1 1 calc(50% - 6px); min-width: 130px; justify-content: center; }
+  .global-filters-bar { padding: 10px; gap: 8px; }
+  .filter-field { min-width: 100%; flex: 1 1 100%; }
+  .analytics-segmented-nav { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .seg-nav-btn { justify-content: center; padding: 8px 6px; font-size: 0.76rem; }
+  .kpi-bento-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
-  .profile-header-content {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
+  .kpi-label { font-size: 0.68rem; line-height: 1.2; min-width: 0; overflow-wrap: break-word; }
+  .kpi-icon-box { width: 28px; height: 28px; border-radius: 8px; flex-shrink: 0; }
+  .kpi-number { font-size: 1.38rem; }
+  .glass-panel { padding: 14px; border-radius: 16px; }
+  .card-head-flex { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .fac-mini-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .student-metrics-inline { flex-wrap: wrap; }
+  .student-profile-bar-col { min-width: 0; width: 100%; }
+  .sess-col-meta { flex-wrap: wrap; }
+  .toolbar-right-filters { width: 100%; justify-content: stretch; flex-basis: 100%; }
+  .search-input-wrap { max-width: 100%; width: 100%; }
+  .modal-overlay { padding: 10px; }
+  .modal-glass-container { border-radius: 18px; max-height: 92dvh; }
+  .modal-header, .modal-body { padding: 14px 16px; }
+  .modal-kpis-strip, .modal-kpis-strip.cols-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .user-avatar-glass {
-    width: 56px;
-    height: 56px;
-    font-size: 1.4rem;
-    border-radius: 16px;
-  }
-  .welcome-title {
-    font-size: 1.35rem;
-  }
-  .welcome-subtitle {
-    font-size: 0.82rem;
-  }
-  .analytics-tabs-bar {
-    gap: 6px;
-  }
-  .analytics-tab-btn {
-    padding: 8px 12px;
-    font-size: 0.78rem;
-  }
-  .kpi-cards-grid {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-  .glass-dashboard-card {
-    padding: 18px 14px;
-    border-radius: 18px;
-  }
-  .search-box-glass {
-    min-width: 100%;
-    max-width: 100%;
-  }
-  .table-search-inline {
-    width: 100%;
-  }
-  .section-top-bar {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
-  }
-  .focused-fac-kpis-grid, .room-performance-summary, .aluno-kpis-row {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 8px;
-  }
-  .room-geometry-preview {
-    grid-template-columns: 1fr;
-    gap: 8px;
-  }
-  .sessions-cards-grid {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-  .session-feed-card {
-    padding: 16px;
-  }
-  .modal-glass-container {
-    max-width: 95vw;
-    border-radius: 18px;
-  }
-  .modal-header {
-    padding: 16px;
-  }
-  .modal-body {
-    padding: 16px;
-  }
-  .session-meta-grid {
+  .session-modal-hero { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .pagination-bar { flex-direction: column; align-items: center; text-align: center; }
+}
+
+@media (max-width: 380px) {
+  .kpi-bento-grid {
     grid-template-columns: 1fr;
   }
 }
