@@ -13,12 +13,16 @@ jobs:
           COMMIT_MSG: ${{ github.event.head_commit.message }}
           AUTHOR: ${{ github.actor }}
           BRANCH: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
         run: |
           # Escapar caracteres especiales y comillas para evitar errores de sintaxis en JSON
           PAYLOAD=$(jq -n \
+            --arg repo "$REPO" \
+            --arg repo_url "$REPO_URL" \
             --arg branch "$BRANCH" \
             --arg author "$AUTHOR" \
             --arg msg "$COMMIT_MSG" \
-            '{content: "📦 **Nuevo Push en `\($branch)`**\n**Autor:** \($author)\n\n📝 **Detalle del commit:**\n```\n\($msg)\n```"}')
+            '{content: "📦 **Nuevo Push en [\($repo)](<\($repo_url)>) · `\($branch)`**\n**Autor:** \($author)\n\n📝 **Detalle del commit:**\n```\n\($msg)\n```"}')
           
           curl -H "Content-Type: application/json" -X POST -d "$PAYLOAD" "$WEBHOOK_URL"
