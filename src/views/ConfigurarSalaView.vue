@@ -353,8 +353,11 @@
                     <div class="video-topbar-title-wrap">
                       <span class="video-topbar-dot"></span>
                       <span class="video-topbar-title">Transmissão da Sala</span>
-                      <span v-if="sala?.pinStreaming" class="video-pin-pill" :title="'PIN de pareamento VR (Estratégia B): ' + sala.pinStreaming">
-                        PIN VR: <strong>{{ sala.pinStreaming }}</strong>
+                      <span v-if="pinStreamingSala" class="video-pin-pill" :title="'PIN de pareamento VR: ' + pinStreamingSala">
+                        PIN VR: <strong>{{ pinStreamingSala }}</strong>
+                      </span>
+                      <span v-else class="video-pin-pill video-pin-missing" title="Aguardando a Unity gerar o PIN de transmissão">
+                        PIN não encontrado
                       </span>
                     </div>
 
@@ -544,17 +547,25 @@
             </div>
 
             <div class="config-modal-body">
+              <div v-if="isSalaAtiva(sala)" class="hardware-active-lock-banner">
+                <span class="hw-banner-icon" aria-hidden="true">🔒</span>
+                <div class="hw-banner-text">
+                  <strong>Hardware protegido durante sessão ativa</strong>
+                  <span>Não é possível alterar ou remover o óculos VR enquanto esta sala estiver ativa.</span>
+                </div>
+              </div>
+
               <!-- Dispositivo VR -->
               <div class="config-modal-field">
                 <label>ÓCULOS VR VINCULADO:</label>
                 <div class="custom-select-wrapper">
                   <div 
                     class="custom-select-trigger" 
-                    :class="{ 'is-open': menuOculosAberto, 'is-disabled': salvandoAtivos || isSalaAtiva(sala) || !podeModificarEControlar }"
+                    :class="{ 'is-open': menuOculosAberto, 'is-disabled': salvandoAtivos || !podeModificarEControlar, 'is-locked-active': isSalaAtiva(sala) }"
                     @click="toggleMenuOculos"
                   >
                     <span>{{ selectedOculosObj ? (selectedOculosObj.modelo || 'Óculos') + ' (N° ' + (selectedOculosObj.numero_oculos || selectedOculosObj.id) + ')' : 'Selecione um óculos VR...' }}</span>
-                    <span class="arrow-indicator">▼</span>
+                    <span class="arrow-indicator">{{ isSalaAtiva(sala) ? '🔒' : '▼' }}</span>
                   </div>
 
                   <div v-if="menuOculosAberto" class="custom-options-dropdown" ref="dropdownOculosRef">
@@ -607,11 +618,12 @@
                 <button
                   type="button"
                   class="btn-save-hardware"
-                  :disabled="salvandoAtivos || isSalaAtiva(sala) || !podeModificarEControlar"
+                  :class="{ 'is-locked-active': isSalaAtiva(sala) }"
+                  :disabled="salvandoAtivos || !podeModificarEControlar"
                   @click="salvarConfiguracoesAtivas"
                 >
                   <span v-if="salvandoAtivos" class="btn-spinner-tech white"></span>
-                  <span v-else>Salvar Alterações</span>
+                  <span v-else>{{ isSalaAtiva(sala) ? '🔒 Sala Ativa · Hardware Bloqueado' : 'Salvar Alterações' }}</span>
                 </button>
               </div>
 
@@ -721,6 +733,16 @@
       </Transition>
     </Teleport>
 
+    <HardwareBloqueadoPopup
+      :visible="hardwareBloqueadoPopup.visible"
+      :titulo="hardwareBloqueadoPopup.titulo"
+      :mensagem="hardwareBloqueadoPopup.mensagem"
+      :nome-oculos="hardwareBloqueadoPopup.nomeOculos"
+      :nome-sala="hardwareBloqueadoPopup.nomeSala"
+      :dica="hardwareBloqueadoPopup.dica"
+      @fechar="hardwareBloqueadoPopup.visible = false"
+    />
+
   </div>
 </template>
 
@@ -733,6 +755,7 @@ import { useAuthStore } from '../stores/auth'
 import { isSalaAtiva } from '../utils/salaUtils'
 import { parseAlunosVR } from '../utils/alunosVRUtils'
 import TopNavbar from '../components/generic/TopNavbar.vue'
+import HardwareBloqueadoPopup from '../components/generic/HardwareBloqueadoPopup.vue'
 import { useVRStream } from '../composables/useVRStream'
 
 const router = useRouter()
@@ -818,7 +841,10 @@ const volumeVideo = ref(80)
 const videoMutado = ref(true)
 const videoEmTelaCheia = ref(false)
 
-const pinStreamingSala = computed(() => sala.value?.pinStreaming || '')
+const pinStreamingSala = computed(() => {
+  const raw = sala.value?.pinStreaming
+  return raw !== null && raw !== undefined ? String(raw).trim() : ''
+})
 const { isLive, isConnecting, statusTitle, statusMessage } = useVRStream(pinStreamingSala, videoElementRef)
 
 const toggleMutarVideo = () => {
@@ -924,6 +950,7 @@ let unsubSituacao = null
 let unsubAlunos = null
 let unsubComandos = null
 let unsubFacilitadorPlus = null
+let unsubPinStreaming = null
 
 const salaId = computed(() => route.params.id)
 
@@ -1528,14 +1555,86 @@ const voltar = () => {
   router.push('/home')
 }
 
+const hardwareBloqueadoPopup = ref({
+  visible: false,
+  titulo: 'Hardware VR em Uso',
+  mensagem: 'Não é possível alterar ou remover o hardware (Óculos VR) enquanto a sala estiver ativa.',
+  nomeOculos: '',
+  nomeSala: '',
+  dica: 'Encerre a sessão ativa no VR primeiro para alterar ou remover o óculos com segurança.'
+})
+
+const getNomeOculosById = (oculosId) => {
+  if (!oculosId) return ''
+  const encontrado = oculosDisponiveis.value.find((o) => o.id === oculosId)
+  if (!encontrado) return String(oculosId)
+  return `${encontrado.modelo || 'Óculos'} (N° ${encontrado.numero_oculos || encontrado.id})`
+}
+
+const getSalaAtivaDoOculos = (oculosId) => {
+  if (!oculosId) return null
+  return todasSalas.value.find((s) => {
+    if (sala.value && s.id === sala.value.id) return false
+    return s.activeHeadsetId === oculosId && isSalaAtiva(s)
+  }) || null
+}
+
+const abrirPopupHardwareBloqueado = ({
+  titulo = 'Hardware VR Protegido',
+  mensagem = 'Não é possível alterar ou remover o hardware (Óculos VR) enquanto a sala estiver ativa.',
+  nomeOculos = '',
+  nomeSala = '',
+  dica = 'Encerre a sessão ativa no VR primeiro para alterar ou remover o óculos com segurança.'
+} = {}) => {
+  hardwareBloqueadoPopup.value = {
+    visible: true,
+    titulo,
+    mensagem,
+    nomeOculos,
+    nomeSala,
+    dica
+  }
+}
+
 const toggleMenuOculos = () => {
-  if (salvandoAtivos.value || isSalaAtiva(sala.value) || !podeModificarEControlar.value) return
+  if (salvandoAtivos.value || !podeModificarEControlar.value) return
+  if (isSalaAtiva(sala.value)) {
+    menuOculosAberto.value = false
+    abrirPopupHardwareBloqueado({
+      titulo: 'Óculos Bloqueado na Sala Ativa',
+      mensagem: 'Não é possível alterar ou remover o hardware (Óculos VR) enquanto esta sala estiver ativa.',
+      nomeOculos: getNomeOculosById(sala.value?.activeHeadsetId || selectedActiveOculos.value),
+      nomeSala: sala.value?.roomName || 'Sala VR'
+    })
+    return
+  }
   menuOculosAberto.value = !menuOculosAberto.value
 }
 
 const selecionarOculos = (oculosId) => {
-  if (salvandoAtivos.value || isSalaAtiva(sala.value) || !podeModificarEControlar.value) return
-  if (oculosId && isOculosEmOutraSalaAtiva(oculosId)) return
+  if (salvandoAtivos.value || !podeModificarEControlar.value) return
+  if (isSalaAtiva(sala.value)) {
+    menuOculosAberto.value = false
+    abrirPopupHardwareBloqueado({
+      titulo: 'Óculos Bloqueado na Sala Ativa',
+      mensagem: 'Não é possível alterar ou remover o hardware (Óculos VR) enquanto esta sala estiver ativa.',
+      nomeOculos: getNomeOculosById(sala.value?.activeHeadsetId || selectedActiveOculos.value),
+      nomeSala: sala.value?.roomName || 'Sala VR'
+    })
+    return
+  }
+  if (oculosId && isOculosEmOutraSalaAtiva(oculosId)) {
+    const salaEmUso = getSalaAtivaDoOculos(oculosId)
+    menuOculosAberto.value = false
+    abrirPopupHardwareBloqueado({
+      titulo: 'Óculos em Uso em Outra Sala',
+      mensagem: 'Não é possível vincular este hardware (Óculos VR) porque ele está em uso em outra sala ativa no momento.',
+      nomeOculos: getNomeOculosById(oculosId),
+      nomeSala: salaEmUso?.roomName || 'Outra Sala VR',
+      dica: 'Aguarde o encerramento da outra sessão ou selecione outro óculos disponível.'
+    })
+    return
+  }
   selectedActiveOculos.value = oculosId
   menuOculosAberto.value = false
 }
@@ -1565,8 +1664,12 @@ const salvarConfiguracoesAtivas = async () => {
   }
 
   if (isSalaAtiva(sala.value)) {
-    mensagemAtivos.value = "Esta sala está com status \"Ativa\" no momento e não pode ser modificada."
-    tipoMensagem.value = "error"
+    abrirPopupHardwareBloqueado({
+      titulo: 'Óculos Bloqueado na Sala Ativa',
+      mensagem: 'Não é possível alterar ou remover o hardware (Óculos VR) enquanto esta sala estiver ativa.',
+      nomeOculos: getNomeOculosById(sala.value?.activeHeadsetId || selectedActiveOculos.value),
+      nomeSala: sala.value?.roomName || 'Sala VR'
+    })
     return
   }
 
@@ -1576,8 +1679,13 @@ const salvarConfiguracoesAtivas = async () => {
   try {
     const freshSnap = await get(dbRef(database, `classroom_configs/${sala.value.id}`))
     if (freshSnap.exists() && isSalaAtiva(freshSnap.val())) {
-      mensagemAtivos.value = "Esta sala acabou de ser ativada no óculos e não pode ser modificada."
-      tipoMensagem.value = "error"
+      const freshSala = freshSnap.val()
+      abrirPopupHardwareBloqueado({
+        titulo: 'Sala Acabou de Ser Ativada',
+        mensagem: 'Não é possível alterar ou remover o hardware (Óculos VR) enquanto a sala estiver ativa.',
+        nomeOculos: getNomeOculosById(freshSala?.activeHeadsetId || selectedActiveOculos.value),
+        nomeSala: freshSala?.roomName || sala.value?.roomName || 'Sala VR'
+      })
       return
     }
 
@@ -1591,8 +1699,13 @@ const salvarConfiguracoesAtivas = async () => {
         for (const sId in salasComMesmoOculos) {
           if (sId !== sala.value.id) {
             if (isSalaAtiva(salasComMesmoOculos[sId])) {
-              mensagemAtivos.value = "O óculos selecionado está em uso em outra sala ativa."
-              tipoMensagem.value = "error"
+              abrirPopupHardwareBloqueado({
+                titulo: 'Óculos em Uso em Outra Sala',
+                mensagem: 'Não é possível transferir este hardware (Óculos VR) enquanto ele estiver em uso em outra sala ativa.',
+                nomeOculos: getNomeOculosById(selectedActiveOculos.value),
+                nomeSala: salasComMesmoOculos[sId]?.roomName || 'Sala VR Ativa',
+                dica: 'Aguarde o encerramento da outra sessão ou escolha um óculos disponível.'
+              })
               return
             }
             updates[`classroom_configs/${sId}/activeHeadsetId`] = null
@@ -1622,8 +1735,17 @@ const salvarConfiguracoesAtivas = async () => {
     modalDispositivosAberto.value = false
   } catch (error) {
     console.error("Erro ao salvar ativos:", error)
-    mensagemAtivos.value = "Ocorreu um erro ao salvar as configurações. Tente novamente."
-    tipoMensagem.value = "error"
+    if (error?.code === 'PERMISSION_DENIED') {
+      abrirPopupHardwareBloqueado({
+        titulo: 'Alteração Bloqueada pelo Servidor',
+        mensagem: 'Não é possível alterar ou remover o hardware (Óculos VR) enquanto a sala estiver ativa.',
+        nomeOculos: getNomeOculosById(sala.value?.activeHeadsetId || selectedActiveOculos.value),
+        nomeSala: sala.value?.roomName || 'Sala VR'
+      })
+    } else {
+      mensagemAtivos.value = "Ocorreu um erro ao salvar as configurações. Tente novamente."
+      tipoMensagem.value = "error"
+    }
   } finally {
     salvandoAtivos.value = false
     setTimeout(() => {
@@ -1648,18 +1770,6 @@ const carregarDadosSala = async () => {
     if (snap.exists()) {
       const data = snap.val()
       sala.value = { id: sId, ...data }
-
-      // Se a sala não possuir pinStreaming de 4 dígitos, gera e persiste automaticamente (Estratégia B)
-      if (!data.pinStreaming || !/^\d{4}$/.test(String(data.pinStreaming).trim())) {
-        const pinAuto = Math.floor(1000 + Math.random() * 9000).toString()
-        try {
-          await update(dbRef(database, `classroom_configs/${sId}`), { pinStreaming: pinAuto })
-          sala.value.pinStreaming = pinAuto
-        } catch (errPin) {
-          console.warn("Aviso ao salvar PIN automático da sala:", errPin)
-          sala.value.pinStreaming = pinAuto
-        }
-      }
 
       selectedActiveOculos.value = data.activeHeadsetId || null
       selectedActiveParticipant.value = data.activeParticipantId || null
@@ -1734,10 +1844,12 @@ const limparListeners = () => {
   if (unsubAlunos) unsubAlunos()
   if (unsubComandos) unsubComandos()
   if (unsubFacilitadorPlus) unsubFacilitadorPlus()
+  if (unsubPinStreaming) unsubPinStreaming()
   unsubSituacao = null
   unsubAlunos = null
   unsubComandos = null
   unsubFacilitadorPlus = null
+  unsubPinStreaming = null
 }
 
 const iniciarListenersOtimizados = () => {
@@ -1785,6 +1897,14 @@ const iniciarListenersOtimizados = () => {
       facilitadorPlusAtivo.value = val === true || val === 'true'
     })
   }
+
+  // 5. Escuta o PIN de transmissão criado pela Unity em tempo real
+  const pinStreamingRef = dbRef(database, `classroom_configs/${salaId.value}/pinStreaming`)
+  unsubPinStreaming = onValue(pinStreamingRef, (snap) => {
+    if (sala.value) {
+      sala.value.pinStreaming = snap.val() ?? null
+    }
+  })
 }
 
 // Exclusão da Sala
@@ -2831,6 +2951,12 @@ onUnmounted(() => {
   font-size: 0.82rem;
 }
 
+.video-pin-pill.video-pin-missing {
+  background: #fef3c7;
+  border-color: #fde68a;
+  color: #b45309;
+}
+
 /* TELA DO VÍDEO (VIEWPORT CLEAN BRANCO E CINZA) */
 .video-screen-viewport {
   flex: 1;
@@ -3617,6 +3743,48 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.hardware-active-lock-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: #fffbeb;
+  border: 1.5px solid #fde68a;
+  color: #92400e;
+}
+
+.hw-banner-icon {
+  font-size: 1rem;
+  line-height: 1.3;
+  flex-shrink: 0;
+}
+
+.hw-banner-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.hw-banner-text strong {
+  font-weight: 800;
+  color: #78350f;
+}
+
+.custom-select-trigger.is-locked-active {
+  background: #f8fafc;
+  border-color: #fcd34d;
+  color: #64748b;
+  cursor: pointer;
+}
+
+.btn-save-hardware.is-locked-active {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  box-shadow: 0 4px 14px rgba(217, 119, 6, 0.25);
 }
 
 .config-modal-field {

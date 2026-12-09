@@ -84,7 +84,7 @@
                 <span class="section-step-num">1</span>
                 <div>
                   <h3 class="panel-section-title">Identificação & Público-Alvo</h3>
-                  <p class="panel-section-desc">Defina o nome da sala, código VR e vincule a turma ou aluno.</p>
+                  <p class="panel-section-desc">Defina o nome da sala e vincule a turma ou aluno.</p>
                 </div>
               </div>
 
@@ -101,15 +101,6 @@
                   placeholder="Ex: Sala de Inclusão - Grupo Alfa" 
                   required 
                 />
-              </div>
-
-              <!-- PIN Streaming Fixo (Estratégia B) -->
-              <div class="pin-mini-card">
-                <div class="pin-mini-left">
-                  <span class="pin-tag-badge">PIN VR FIXO</span>
-                  <span class="pin-mini-num">{{ form.pinStreaming }}</span>
-                </div>
-                <span class="pin-mini-desc">Código permanente para pareamento do óculos VR.</span>
               </div>
 
               <!-- Seletor de Público: Grupo vs Aluno -->
@@ -1020,10 +1011,6 @@ const fecharToast = () => {
   if (toastTimeout) clearTimeout(toastTimeout)
 }
 
-const gerarPinStreaming = () => {
-  return Math.floor(1000 + Math.random() * 9000).toString()
-}
-
 // ==========================================
 // FORMULÁRIO COM LÓGICA CUMULATIVA
 // ==========================================
@@ -1031,7 +1018,6 @@ const form = reactive({
   targetType: 'grupo',
   targetId: '',
   roomName: '',
-  pinStreaming: '',
   shape: 0, // 0: Retangular, 1: Semicírculo, 2: Circular
   numBoys: 5,
   numGirls: 5,
@@ -1616,7 +1602,6 @@ const modelosPadrao = [
 ]
 
 onMounted(async () => {
-  form.pinStreaming = gerarPinStreaming()
   try {
     const profile = await authStore.getUserProfile()
     if (profile && profile.tipo !== 'indefinido') {
@@ -1896,12 +1881,6 @@ const salvarConfiguracao = async () => {
     const configsRef = dbRef(database, 'classroom_configs')
     const novaConfigRef = push(configsRef)
 
-    let pinFinal = String(form.pinStreaming || '').trim()
-    if (!/^\d{4}$/.test(pinFinal)) {
-      pinFinal = gerarPinStreaming()
-      form.pinStreaming = pinFinal
-    }
-
     const payload = {
       roomName: form.roomName,
       targetType: form.targetType,
@@ -1912,7 +1891,6 @@ const salvarConfiguracao = async () => {
       situacao_atual: {
         ativo: "nao"
       },
-      pinStreaming: pinFinal,
       
       // Contadores adicionais
       numBoys: Number(form.numBoys || 0),
@@ -2245,48 +2223,6 @@ const salvarConfiguracao = async () => {
   color: #ef4444;
   margin: 4px 0 0 0;
   font-style: italic;
-}
-
-/* Mini Card do PIN */
-.pin-mini-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  background: #f0fdf4;
-  border: 1.5px solid #bbf7d0;
-  padding: 10px 16px;
-  border-radius: 12px;
-}
-
-.pin-mini-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.pin-tag-badge {
-  font-size: 0.68rem;
-  font-weight: 800;
-  background: #10b981;
-  color: white;
-  padding: 3px 8px;
-  border-radius: 6px;
-  letter-spacing: 0.05em;
-}
-
-.pin-mini-num {
-  font-size: 1.25rem;
-  font-weight: 800;
-  font-family: monospace;
-  color: #0f172a;
-  letter-spacing: 0.15em;
-}
-
-.pin-mini-desc {
-  font-size: 0.76rem;
-  color: #059669;
-  font-weight: 500;
 }
 
 /* Seletor de Público */

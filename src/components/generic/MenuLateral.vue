@@ -194,6 +194,19 @@
             </router-link>
           </template>
 
+          <template v-else-if="tipoConta === 'admin'">
+            <div class="nav-section-label">Painel Administrativo</div>
+            <router-link to="/admin-instituicoes" class="menu-link admin-link" @click="fecharMenu">
+              <span class="link-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                </svg>
+              </span>
+              <span class="link-label">Cadastrar Instituições</span>
+              <span class="admin-chip">MASTER</span>
+            </router-link>
+          </template>
+
           <template v-else>
             <p class="menu-error">Perfil não identificado.</p>
           </template>
@@ -238,6 +251,26 @@
                 </svg>
               </span>
               <span class="link-label">Criar Sala VR</span>
+            </router-link>
+          </template>
+
+          <!-- SEÇÃO EXCLUSIVA SUPER ADMIN (VALIDADA PELO FIREBASE) -->
+          <template v-if="isSuperAdmin && tipoConta !== 'admin'">
+            <div class="divider" style="margin: 16px 0 12px 0;"></div>
+            <div class="nav-section-label admin-label">
+              <span>Administração Master</span>
+              <span class="admin-chip">ADMIN</span>
+            </div>
+
+            <router-link to="/admin-instituicoes" class="menu-link admin-link" @click="fecharMenu">
+              <span class="link-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                  <path d="M12 8v8"></path>
+                  <path d="M8 12h8"></path>
+                </svg>
+              </span>
+              <span class="link-label">Cadastrar Instituições</span>
             </router-link>
           </template>
         </nav>
@@ -343,11 +376,16 @@ const tipoConta = computed(() => {
 
 const roleDisplayName = computed(() => {
   if (props.userData?.FacilitadorPlus) return 'Facilitador Plus'
+  if (tipoConta.value === 'admin') return 'Administrador Master'
   if (tipoConta.value === 'instituicao') return 'Instituição'
   if (tipoConta.value === 'facilitador') return 'Facilitador'
   if (tipoConta.value === 'usuario') return 'Professor / Usuário'
   return 'Conta Ativa'
 })
+
+const isSuperAdmin = computed(() =>
+  Boolean(authStore.isSuperAdmin || props.userData?.isSuperAdmin)
+)
 
 const userDisplayName = computed(() => {
   return props.userData?.nomeFaculdade || props.userData?.nomeInstituicao || props.userData?.nome || 'Usuário'
@@ -609,6 +647,16 @@ defineExpose({ abrirMenu, fecharMenu })
   box-shadow: 0 0 8px #0ea5e9;
 }
 
+.role-badge.role-admin {
+  background: linear-gradient(135deg, rgba(238, 242, 255, 0.96), rgba(224, 231, 255, 0.96));
+  border-color: rgba(129, 140, 248, 0.75);
+  color: #3730a3;
+}
+.role-badge.role-admin .status-indicator {
+  background: #4f46e5;
+  box-shadow: 0 0 8px #4f46e5;
+}
+
 .divider {
   height: 1px;
   background: linear-gradient(90deg, transparent, rgba(226, 232, 240, 0.9), transparent);
@@ -636,6 +684,23 @@ defineExpose({ abrirMenu, fecharMenu })
   align-items: center;
   justify-content: space-between;
   color: #8b5cf6;
+}
+
+.nav-section-label.admin-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #4338ca;
+}
+
+.admin-chip {
+  font-size: 0.65rem;
+  background: linear-gradient(135deg, #4338ca, #0f172a);
+  color: #ffffff;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
 }
 
 .plus-chip {
@@ -733,6 +798,15 @@ defineExpose({ abrirMenu, fecharMenu })
 }
 .plus-link:hover .link-icon {
   color: #7c3aed;
+}
+
+.admin-link:hover {
+  color: #3730a3;
+  border-color: #c7d2fe;
+  background: #eef2ff;
+}
+.admin-link:hover .link-icon {
+  color: #4338ca;
 }
 
 /* Rodapé do Menu */

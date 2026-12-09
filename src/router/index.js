@@ -1,6 +1,7 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import { auth } from '../firebase'
 import { onAuthStateChanged } from 'firebase/auth'
+import { useAuthStore } from '../stores/auth'
 import LoginView from '../views/LoginView.vue'
 import CadastroView from '../views/CadastroView.vue'
 import HomeView from '../views/HomeView.vue'
@@ -25,6 +26,12 @@ const router = createRouter({
       name: 'home',
       component: HomeView,
       meta: { requiresAuth: true } // Apenas usuários LOGADOS podem acessar
+    },
+    {
+      path: '/admin-instituicoes',
+      name: 'admin-instituicoes',
+      component: () => import('../views/AdminInstituicoesView.vue'),
+      meta: { requiresAuth: true, requiresSuperAdmin: true }
     },
     {
       path: '/meus-grupos-facilitador',
@@ -101,17 +108,41 @@ const getCurrentUser = () => {
 // Guarda de navegação global antes de cada mudança de rota
 router.beforeEach(async (to) => {
   const user = await getCurrentUser()
+  const authStore = useAuthStore()
   const requiresAuth = to.matched.some(record => record.meta.requiresAuth)
   const requiresGuest = to.matched.some(record => record.meta.requiresGuest)
+  const requiresSuperAdmin = to.matched.some(record => record.meta.requiresSuperAdmin)
 
   if (requiresAuth && !user) {
-    // Se a rota exige autenticação e o usuário não está logado, força ir para o Login
+    authStore.clearProfile()
     return '/'
-  } else if (requiresGuest && user) {
-    // Se o usuário já está logado e tenta ir para Login/Cadastro, redireciona para a Home
-    return '/home'
   }
-  
+
+  if (requiresGuest && user) {
+    const profile = await authStore.fetchProfile(user)
+    if (profile?.isAdminOnly) {
+      return '/admin-instituicoes'
+    }
+    if (profile && profile.tipo !== 'indefinido') {
+      return '/home'
+    }
+    return true
+  }
+
+  if (requiresSuperAdmin) {
+    const allowed = await authStore.verifySuperAdmin(user, { force: true })
+    if (!allowed) {
+      return '/home'
+    }
+  }
+
+  if (to.path === '/home' && user) {
+    const profile = await authStore.fetchProfile(user)
+    if (profile?.isAdminOnly) {
+      return '/admin-instituicoes'
+    }
+  }
+
   return true
 })
 

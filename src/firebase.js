@@ -21,5 +21,5 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const database = getDatabase(app);
 
-// Exporta as instâncias para usá-las em outras partes do projeto
-export { app, auth, database };
+// Exporta as instâncias e configuração para uso compartilhado
+export { app, auth, database, firebaseConfig };

@@ -8,8 +8,11 @@
         <div class="room-info-badge">
           <span class="room-icon">🥽</span>
           <strong class="room-title">{{ sala?.roomName || 'Transmissão da Sala Virtual' }}</strong>
-          <span v-if="sala?.pinStreaming" class="header-pin-pill" :title="'PIN para óculos VR: ' + sala.pinStreaming">
-            PIN VR: <strong>{{ sala.pinStreaming }}</strong>
+          <span v-if="pinStreamingSala" class="header-pin-pill" :title="'PIN para óculos VR: ' + pinStreamingSala">
+            PIN VR: <strong>{{ pinStreamingSala }}</strong>
+          </span>
+          <span v-else-if="sala" class="header-pin-pill header-pin-missing" title="Aguardando a Unity gerar o PIN de transmissão">
+            PIN não encontrado
           </span>
         </div>
 
@@ -100,7 +103,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { database } from '../firebase'
-import { ref as dbRef, get, update } from 'firebase/database'
+import { ref as dbRef, get, onValue } from 'firebase/database'
 import { useVRStream } from '../composables/useVRStream'
 import BotaoVoltar from '../components/generic/BotaoVoltar.vue'
 
@@ -115,8 +118,12 @@ const volumeVideo = ref(80)
 const videoMutado = ref(true)
 const isTelaCheia = ref(false)
 
-const pinStreamingSala = computed(() => sala.value?.pinStreaming || '')
+const pinStreamingSala = computed(() => {
+  const raw = sala.value?.pinStreaming
+  return raw !== null && raw !== undefined ? String(raw).trim() : ''
+})
 const { isLive, isConnecting, statusTitle, statusMessage } = useVRStream(pinStreamingSala, videoElementRef)
+let unsubPinStreaming = null
 
 const toggleMutarVideo = () => {
   videoMutado.value = !videoMutado.value
@@ -138,19 +145,20 @@ const ajustarVolumeVideo = () => {
 
 const carregarSala = async () => {
   if (!salaId.value) return
+  if (unsubPinStreaming) {
+    unsubPinStreaming()
+    unsubPinStreaming = null
+  }
   try {
     const snap = await get(dbRef(database, `classroom_configs/${salaId.value}`))
     if (snap.exists()) {
       sala.value = snap.val()
-      if (!sala.value.pinStreaming || !/^\d{4}$/.test(String(sala.value.pinStreaming).trim())) {
-        const pinAuto = Math.floor(1000 + Math.random() * 9000).toString()
-        try {
-          await update(dbRef(database, `classroom_configs/${salaId.value}`), { pinStreaming: pinAuto })
-          sala.value.pinStreaming = pinAuto
-        } catch (e) {
-          sala.value.pinStreaming = pinAuto
+      const pinStreamingRef = dbRef(database, `classroom_configs/${salaId.value}/pinStreaming`)
+      unsubPinStreaming = onValue(pinStreamingRef, (pinSnap) => {
+        if (sala.value) {
+          sala.value.pinStreaming = pinSnap.val() ?? null
         }
-      }
+      })
     }
   } catch (err) {
     console.error('Erro ao carregar dados da sala:', err)
@@ -195,6 +203,10 @@ onMounted(() => {
 
 onUnmounted(() => {
   document.removeEventListener('fullscreenchange', handleFsChange)
+  if (unsubPinStreaming) {
+    unsubPinStreaming()
+    unsubPinStreaming = null
+  }
 })
 </script>
 
@@ -293,6 +305,12 @@ onUnmounted(() => {
   font-family: monospace;
   letter-spacing: 0.08em;
   font-size: 0.82rem;
+}
+
+.header-pin-pill.header-pin-missing {
+  background: #fef3c7;
+  border-color: #fde68a;
+  color: #b45309;
 }
 
 .transmission-status-tag {

@@ -24,7 +24,7 @@
             </svg>
           </button>
 
-          <router-link to="/home" class="brand-link" title="Ir para o início">
+          <router-link :to="userData?.isAdminOnly ? '/admin-instituicoes' : '/home'" class="brand-link" title="Ir para o início">
             <img src="../../assets/Didas_Logo.png" alt="Didascalias Logo" class="brand-logo" />
             <span class="brand-wordmark notranslate" translate="no">Didascalias</span>
           </router-link>
@@ -155,6 +155,13 @@
                   </button>
                   <button type="button" class="popover-item-btn" @click="abrirGerenciarOculos">
                     <span>⚙️ Gerenciar Óculos</span>
+                  </button>
+                </div>
+
+                <div v-if="isSuperAdmin" class="popover-quick-links">
+                  <button type="button" class="popover-item-btn popover-admin-btn" @click="abrirAdminInstituicoes">
+                    <span>🛡️ Cadastrar Instituições</span>
+                    <span class="pop-admin-pill">Admin</span>
                   </button>
                 </div>
 
@@ -294,13 +301,23 @@ const userInitial = computed(() => (displayName.value.charAt(0) || 'U').toUpperC
 
 const roleLabel = computed(() => {
   if (props.userData?.FacilitadorPlus) return 'Facilitador Plus'
+  if (tipoConta.value === 'admin') return 'Administrador Master'
   if (tipoConta.value === 'instituicao') return 'Instituição'
   if (tipoConta.value === 'facilitador') return 'Facilitador'
   if (tipoConta.value === 'usuario') return 'Professor / Usuário'
   return 'Conta Ativa'
 })
 
+const isSuperAdmin = computed(() =>
+  Boolean(authStore.isSuperAdmin || props.userData?.isSuperAdmin)
+)
+
 const navLinks = computed(() => {
+  if (tipoConta.value === 'admin') {
+    return [
+      { id: 'admin-inst', label: 'Cadastrar Instituições', to: '/admin-instituicoes' }
+    ]
+  }
   if (tipoConta.value === 'instituicao') {
     return [
       { id: 'home', label: 'Início', to: '/home' },
@@ -351,6 +368,11 @@ const abrirGerenciarOculos = () => {
   oculosModalStore.abrirGerenciar()
 }
 
+const abrirAdminInstituicoes = () => {
+  profileMenuOpen.value = false
+  router.push('/admin-instituicoes')
+}
+
 const toggleFullscreen = () => {
   if (!document.fullscreenElement) {
     document.documentElement.requestFullscreen?.().catch(() => {})
@@ -373,9 +395,29 @@ const handleLogout = async () => {
 
 // Command Palette actions
 const cmdActions = computed(() => {
-  const list = [
-    { id: 'nav-home', icon: '🏠', title: 'Ir para Visão Geral', subtitle: 'Página inicial do painel', category: 'Navegação', run: () => router.push('/home') }
-  ]
+  const list = []
+
+  if (!props.userData?.isAdminOnly) {
+    list.push({
+      id: 'nav-home',
+      icon: '🏠',
+      title: 'Ir para Visão Geral',
+      subtitle: 'Página inicial do painel',
+      category: 'Navegação',
+      run: () => router.push('/home')
+    })
+  }
+
+  if (isSuperAdmin.value) {
+    list.push({
+      id: 'nav-admin-inst',
+      icon: '🛡️',
+      title: 'Cadastrar Instituições (Admin)',
+      subtitle: 'Painel restrito para registro de universidades',
+      category: 'Administração',
+      run: () => router.push('/admin-instituicoes')
+    })
+  }
 
   if (tipoConta.value === 'instituicao') {
     list.push(
@@ -884,6 +926,25 @@ onUnmounted(() => {
   border-radius: 9999px;
   background: #fef3c7;
   color: #b45309;
+}
+
+.popover-admin-btn {
+  background: #eef2ff;
+  color: #3730a3;
+}
+
+.popover-admin-btn:hover {
+  background: #e0e7ff;
+  color: #312e81;
+}
+
+.pop-admin-pill {
+  font-size: 0.66rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  background: #4338ca;
+  color: #ffffff;
 }
 
 .popover-divider {

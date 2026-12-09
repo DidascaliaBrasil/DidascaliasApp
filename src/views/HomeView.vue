@@ -9,7 +9,7 @@
     <main class="main-content">
       <div v-if="isLoading" class="loading-state stagger-in">
         <div class="spinner"></div>
-        <p>A carregar o ambiente...</p>
+        <p>Carregando o ambiente...</p>
       </div>
 
       <div v-else class="welcome-section stagger-in-2">
@@ -41,6 +41,8 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
+import { auth } from '../firebase'
+import { signOut } from 'firebase/auth'
 import { useAuthStore } from '../stores/auth'
 import { useOculosModalStore } from '../stores/oculosModal'
 
@@ -68,10 +70,16 @@ const tipoNormalizado = computed(() => {
 onMounted(async () => {
   try {
     const profile = await authStore.getUserProfile()
+    if (profile?.isAdminOnly) {
+      router.replace('/admin-instituicoes')
+      return
+    }
     if (profile && profile.tipo !== 'indefinido') {
       userData.value = profile
     } else {
-      router.push('/')
+      authStore.clearProfile()
+      await signOut(auth).catch(() => {})
+      router.replace('/')
     }
   } catch (error) {
     console.error("Erro ao carregar dados do usuário:", error)

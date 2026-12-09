@@ -137,8 +137,10 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { auth } from '../firebase'
 import { signInWithEmailAndPassword, setPersistence, browserLocalPersistence, browserSessionPersistence } from 'firebase/auth'
+import { useAuthStore } from '../stores/auth'
 
 const router = useRouter()
+const authStore = useAuthStore()
 
 const email = ref('')
 const password = ref('')
@@ -177,10 +179,14 @@ const handleLogin = async () => {
     await setPersistence(auth, persistenceType);
 
     // Tenta autenticar o usuário no Firebase
-    await signInWithEmailAndPassword(auth, email.value, password.value)
-    
-    // Se der certo, redireciona para a página principal (Home)
-    router.push('/home')
+    const userCredential = await signInWithEmailAndPassword(auth, email.value, password.value)
+    const profile = await authStore.fetchProfile(userCredential.user)
+
+    if (profile?.isAdminOnly) {
+      router.push('/admin-instituicoes')
+    } else {
+      router.push('/home')
+    }
 
   } catch (error) {
     console.error("Erro no login:", error)

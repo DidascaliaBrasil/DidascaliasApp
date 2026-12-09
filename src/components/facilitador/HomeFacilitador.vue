@@ -1,233 +1,732 @@
 <template>
-  <div class="role-view">
-    
-    <!-- Hero Profile Header com Glassmorphism -->
-    <div :class="['profile-hero-glass', { 'plus-hero': userData?.FacilitadorPlus }]">
-      <div class="profile-header-content">
-        <div :class="['user-avatar-glass notranslate', { 'plus-avatar': userData?.FacilitadorPlus }]" translate="no">
+  <div class="fac-home">
+    <!-- 1. HEADER BENTO COMPACTO -->
+    <header :class="['bento-header', { 'plus-header': userData?.FacilitadorPlus }]">
+      <div class="bento-header-left">
+        <div
+          :class="['fac-avatar-glass notranslate', { 'plus-avatar': userData?.FacilitadorPlus }]"
+          translate="no"
+          aria-hidden="true"
+        >
           {{ initials }}
         </div>
-        <div class="welcome-texts">
-          <div class="badge-row">
-            <div :class="['badge-role-tag', { 'badge-plus': userData?.FacilitadorPlus }]">
+        <div class="header-titles">
+          <div class="header-badge-row">
+            <span :class="['role-badge-glass', { 'badge-plus': userData?.FacilitadorPlus }]">
               <span class="pulse-dot"></span>
-              <span>{{ userData?.FacilitadorPlus ? 'Facilitador Plus VIP' : 'Facilitador de Grupos' }}</span>
-            </div>
-            <div class="inst-pill notranslate" translate="no" v-if="nomeInstituicao">
-              <span class="inst-icon">🏛️</span>
-              <span>{{ nomeInstituicao }}</span>
-            </div>
-          </div>
-          <h1 class="welcome-title">
-            Bem-vindo(a), <span :class="['highlight-gradient notranslate', { 'plus-gradient': userData?.FacilitadorPlus }]" translate="no">{{ userData.nome }}</span>!
-          </h1>
-          <p class="welcome-subtitle">Gerencie suas turmas, crie ambientes virtuais e configure sessões imersivas.</p>
-        </div>
-      </div>
-
-      <!-- Quick Action Buttons no Topo -->
-      <div class="quick-actions-bar">
-        <router-link to="/resultados-facilitador" class="quick-btn primary" title="Ver resultados e desempenho das salas VR">
-          <span class="q-icon">📊</span>
-          <div class="q-text">
-            <span class="q-title">Resultados das Salas</span>
-            <span class="q-desc">Métricas e sessões de alunos</span>
-          </div>
-        </router-link>
-        <router-link to="/criar-sala" class="quick-btn secondary" title="Criar novo ambiente VR">
-          <span class="q-icon">🥽</span>
-          <div class="q-text">
-            <span class="q-title">Criar Sala VR</span>
-            <span class="q-desc">Configurar ambiente 3D</span>
-          </div>
-        </router-link>
-        <router-link to="/meus-grupos-facilitador" class="quick-btn tertiary" title="Criar novo grupo">
-          <span class="q-icon">➕</span>
-          <div class="q-text">
-            <span class="q-title">Criar Novo Grupo</span>
-            <span class="q-desc">Vincular participantes</span>
-          </div>
-        </router-link>
-      </div>
-    </div>
-
-    <!-- Estatísticas Rápidas -->
-    <div class="stats-row">
-      <div class="stat-pill">
-        <span class="stat-num">{{ meusGrupos.length }}</span>
-        <span class="stat-label">Meus Grupos Criados</span>
-      </div>
-      <div class="stat-pill">
-        <span class="stat-num">{{ minhasSalas.length }}</span>
-        <span class="stat-label">Salas VR Ativas</span>
-      </div>
-      <div class="stat-pill">
-        <span class="stat-num">{{ totalAlunosAlcancados }}</span>
-        <span class="stat-label">Alunos em Grupos</span>
-      </div>
-    </div>
-
-    <!-- Seção de Meus Grupos -->
-    <section class="content-section">
-      <div class="section-header">
-        <div class="section-title-group">
-          <h3 class="section-title">Meus Grupos</h3>
-          <span class="count-badge">{{ meusGrupos.length }}</span>
-        </div>
-        <router-link to="/meus-grupos-facilitador" class="btn-create-pill">
-          + Criar Grupo
-        </router-link>
-      </div>
-      
-      <div v-if="loadingGrupos" class="sub-loading-glass">
-        <div class="mini-spinner"></div>
-        <span>Carregando seus grupos...</span>
-      </div>
-
-      <div v-else class="cards-grid">
-        <div 
-          v-for="grupo in meusGrupos" 
-          :key="grupo.id" 
-          class="glass-card grupo-card clickable-card"
-          @click="abrirDetalhes(grupo)"
-        >
-          <div class="card-top">
-            <div class="group-icon-pill">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-                <circle cx="9" cy="7" r="4"></circle>
-                <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-              </svg>
-            </div>
-            <span class="member-count-badge">
-              {{ grupo.participantes ? grupo.participantes.length : 0 }} participante(s)
+              <span>{{ userData?.FacilitadorPlus ? 'Facilitador Plus VIP' : 'Facilitador' }}</span>
+            </span>
+            <span v-if="nomeInstituicao" class="inst-pill-glass notranslate" translate="no">
+              🏛️ {{ nomeInstituicao }}
+            </span>
+            <span
+              v-if="ultimaAtualizacaoTexto"
+              class="sync-status-pill"
+              :class="{ 'is-syncing': refreshing }"
+              title="Sincronização em tempo real para salas VR e cache local de turmas"
+            >
+              <span class="sync-dot"></span>
+              <span>{{ refreshing ? 'Sincronizando...' : `Atualizado às ${ultimaAtualizacaoTexto}` }}</span>
             </span>
           </div>
 
-          <h4 class="grupo-title notranslate" translate="no">{{ grupo.nome }}</h4>
-          <span class="date-created">Criado em: {{ formatDataCurta(grupo.criadoEm) }}</span>
-
-          <div class="card-footer-action">
-            <span class="btn-action-text">Gerenciar Grupo &rarr;</span>
-          </div>
-        </div>
-
-        <div v-if="meusGrupos.length === 0" class="empty-state-glass">
-          <span class="empty-emoji">👥</span>
-          <h3>Você ainda não criou nenhum grupo</h3>
-          <p>Crie um grupo para vincular alunos da instituição e associar a salas VR.</p>
-          <router-link to="/meus-grupos-facilitador" class="btn-empty-action">
-            Criar Primeiro Grupo
-          </router-link>
+          <h1 class="fac-welcome-title">
+            Olá,
+            <span
+              :class="['highlight-gradient notranslate', { 'plus-gradient': userData?.FacilitadorPlus }]"
+              translate="no"
+            >
+              {{ userData.nome || 'Facilitador' }}
+            </span>
+          </h1>
+          <p class="fac-welcome-sub">
+            Gerencie suas salas VR, acompanhe sessões ao vivo e organize turmas com preservação de dados.
+          </p>
         </div>
       </div>
-    </section>
 
-    <!-- Seção de Minhas Salas VR -->
-    <section class="content-section" style="margin-top: 36px;">
-      <div class="section-header">
-        <div class="section-title-group">
-          <h3 class="section-title">Minhas Salas VR</h3>
-          <span class="count-badge">{{ minhasSalas.length }}</span>
-        </div>
-        <router-link to="/criar-sala" class="btn-create-pill">
-          + Nova Sala VR
+      <div class="bento-header-actions">
+        <button
+          type="button"
+          class="btn-refresh-glass"
+          :class="{ 'is-spinning': refreshing }"
+          :disabled="refreshing"
+          @click="forcarAtualizacao"
+          title="Atualizar dados da instituição e grupos"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="icon-svg">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <polyline points="1 20 1 14 7 14"></polyline>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+          </svg>
+          <span>Atualizar</span>
+        </button>
+
+        <router-link
+          to="/meus-grupos-facilitador"
+          class="btn-secondary-glass"
+          title="Criar uma nova turma de estudo"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="icon-svg">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+            <circle cx="9" cy="7" r="4"></circle>
+            <line x1="20" y1="8" x2="20" y2="14"></line>
+            <line x1="23" y1="11" x2="17" y2="11"></line>
+          </svg>
+          <span>Novo Grupo</span>
+        </router-link>
+
+        <router-link
+          to="/resultados-facilitador"
+          class="btn-outline-glass"
+          title="Analisar métricas e sessões realizadas"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="icon-svg">
+            <line x1="18" y1="20" x2="18" y2="10"></line>
+            <line x1="12" y1="20" x2="12" y2="4"></line>
+            <line x1="6" y1="20" x2="6" y2="14"></line>
+          </svg>
+          <span>Resultados</span>
+        </router-link>
+
+        <router-link
+          to="/criar-sala"
+          class="btn-primary-gradient"
+          title="Criar e configurar uma nova sala VR"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" class="icon-svg">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          <span>Nova Sala VR</span>
         </router-link>
       </div>
-      
-      <div v-if="loadingSalas" class="sub-loading-glass">
-        <div class="mini-spinner"></div>
-        <span>Carregando salas configuradas...</span>
+    </header>
+
+    <!-- 2. BENTO GRID DE 4 KPIs INTERATIVOS -->
+    <section class="kpi-bento-grid" aria-label="Indicadores do facilitador">
+      <!-- KPI 1: Minhas Salas VR -->
+      <button
+        type="button"
+        class="kpi-bento-card"
+        :class="{ 'is-focused': abaAtiva === 'salas' && filtroSala === 'todas' }"
+        style="--stagger-idx: 0"
+        @click="focarSalas('todas')"
+      >
+        <div class="kpi-card-top">
+          <span class="kpi-label">Minhas Salas VR</span>
+          <span class="kpi-icon-box blue">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-4.5l-2-2.5a2 2 0 0 0-3 0L8.5 17H4a2 2 0 0 1-2-2V8z"></path>
+              <circle cx="7.5" cy="11.5" r="1.5"></circle>
+              <circle cx="16.5" cy="11.5" r="1.5"></circle>
+            </svg>
+          </span>
+        </div>
+        <div class="kpi-value-row">
+          <span class="kpi-number">{{ minhasSalas.length }}</span>
+          <span v-if="salasAtivasList.length > 0" class="kpi-live-pill">
+            <span class="live-dot"></span>
+            {{ salasAtivasList.length }} ao vivo
+          </span>
+        </div>
+        <p class="kpi-sub">
+          <template v-if="minhasSalas.length > 0">
+            {{ totalSalasComOculos }} com óculos &middot; {{ totalSalasSemOculos }} sem óculos
+          </template>
+          <template v-else>
+            Nenhuma sala configurada ainda
+          </template>
+        </p>
+      </button>
+
+      <!-- KPI 2: Meus Grupos -->
+      <button
+        type="button"
+        class="kpi-bento-card"
+        :class="{ 'is-focused': abaAtiva === 'grupos' }"
+        style="--stagger-idx: 1"
+        @click="ativarAba('grupos')"
+      >
+        <div class="kpi-card-top">
+          <span class="kpi-label">Meus Grupos</span>
+          <span class="kpi-icon-box emerald">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+            </svg>
+          </span>
+        </div>
+        <div class="kpi-value-row">
+          <span class="kpi-number">{{ meusGrupos.length }}</span>
+        </div>
+        <p class="kpi-sub">
+          {{ totalParticipantesUnicos }} {{ pluralizar(totalParticipantesUnicos, 'participante único', 'participantes únicos') }} em turmas ativas
+        </p>
+      </button>
+
+      <!-- KPI 3: Sessões Realizadas -->
+      <router-link
+        to="/resultados-facilitador"
+        class="kpi-bento-card"
+        style="--stagger-idx: 2"
+      >
+        <div class="kpi-card-top">
+          <span class="kpi-label">Sessões Realizadas</span>
+          <span class="kpi-icon-box purple">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="20" x2="18" y2="10"></line>
+              <line x1="12" y1="20" x2="12" y2="4"></line>
+              <line x1="6" y1="20" x2="6" y2="14"></line>
+            </svg>
+          </span>
+        </div>
+        <div class="kpi-value-row">
+          <span class="kpi-number">{{ totalSessoesRealizadas }}</span>
+        </div>
+        <p class="kpi-sub kpi-link-sub">
+          <span>Abrir relatórios e análises</span>
+          <span class="arrow-slide" aria-hidden="true">&rarr;</span>
+        </p>
+      </router-link>
+
+      <!-- KPI 4: Prontidão de Hardware -->
+      <button
+        type="button"
+        class="kpi-bento-card"
+        :class="{ 'is-focused': abaAtiva === 'salas' && (filtroSala === 'sem_oculos' || filtroSala === 'com_oculos') }"
+        style="--stagger-idx: 3"
+        @click="focarProntidaoHardware"
+      >
+        <div class="kpi-card-top">
+          <span class="kpi-label">Prontidão de Hardware</span>
+          <span class="kpi-icon-box amber">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="7" width="20" height="10" rx="3"></rect>
+              <path d="M10 17l2-3 2 3"></path>
+              <circle cx="7.5" cy="12" r="1.3"></circle>
+              <circle cx="16.5" cy="12" r="1.3"></circle>
+            </svg>
+          </span>
+        </div>
+        <div class="kpi-value-row">
+          <span class="kpi-number">{{ totalSalasComOculos }}<span class="kpi-fraction">/{{ minhasSalas.length }}</span></span>
+          <span class="kpi-pct-pill">{{ percentualProntasHardware }}%</span>
+        </div>
+        <div class="kpi-progress-track" aria-hidden="true">
+          <div class="kpi-progress-fill" :style="{ width: `${percentualProntasHardware}%` }"></div>
+        </div>
+        <p class="kpi-sub">
+          <template v-if="minhasSalas.length === 0">
+            Crie uma sala para vincular óculos VR
+          </template>
+          <template v-else-if="totalSalasSemOculos > 0">
+            {{ totalSalasSemOculos }} {{ pluralizar(totalSalasSemOculos, 'sala sem óculos', 'salas sem óculos') }} &middot; Filtrar
+          </template>
+          <template v-else>
+            Todas as salas prontas para VR
+          </template>
+        </p>
+      </button>
+    </section>
+
+    <!-- 3. FAIXA CONDICIONAL DE SESSÕES AO VIVO AGORA -->
+    <Transition name="live-banner">
+      <section v-if="salasAtivasList.length > 0" class="live-sessions-banner" aria-label="Salas ativas no momento">
+        <div class="live-banner-left">
+          <span class="sonar-beacon" aria-hidden="true"></span>
+          <span class="live-banner-title">Ao vivo agora:</span>
+        </div>
+        <div class="live-pills-track">
+          <button
+            v-for="sala in salasAtivasList"
+            :key="sala.id"
+            type="button"
+            class="live-room-pill notranslate"
+            translate="no"
+            @click="abrirDetalhesSala(sala)"
+          >
+            <span class="live-pill-dot"></span>
+            <span class="live-pill-name">{{ sala.roomName || 'Sala VR' }}</span>
+            <span v-if="sala.activeHeadsetId" class="live-pill-headset">
+              &middot; {{ getHeadsetNome(sala) }}
+            </span>
+            <span class="live-pill-arrow" aria-hidden="true">&rarr;</span>
+          </button>
+        </div>
+      </section>
+    </Transition>
+
+    <!-- 4. WORKSPACE UNIFICADO (ABAS DESLIZANTES + BUSCA + FILTROS + PAGINAÇÃO) -->
+    <section class="workspace-glass-panel">
+      <!-- Barra Superior: Segmented Control + Busca -->
+      <div class="workspace-topbar">
+        <div class="segmented-tabs" role="tablist" aria-label="Navegação do facilitador">
+          <span
+            class="segmented-slider"
+            :class="{ 'is-right': abaAtiva === 'grupos' }"
+            aria-hidden="true"
+          ></span>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="abaAtiva === 'salas'"
+            class="segmented-tab-btn"
+            :class="{ active: abaAtiva === 'salas' }"
+            @click="ativarAba('salas')"
+          >
+            <span>Minhas Salas VR</span>
+            <span class="tab-count-pill">{{ minhasSalas.length }}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="abaAtiva === 'grupos'"
+            class="segmented-tab-btn"
+            :class="{ active: abaAtiva === 'grupos' }"
+            @click="ativarAba('grupos')"
+          >
+            <span>Meus Grupos</span>
+            <span class="tab-count-pill">{{ meusGrupos.length }}</span>
+          </button>
+        </div>
+
+        <div class="workspace-search-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="search-svg">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input
+            v-if="abaAtiva === 'salas'"
+            v-model="buscaSalas"
+            type="text"
+            class="workspace-search-input"
+            placeholder="Buscar sala, turma ou óculos..."
+            aria-label="Pesquisar salas VR"
+          />
+          <input
+            v-else
+            v-model="buscaGrupos"
+            type="text"
+            class="workspace-search-input"
+            placeholder="Buscar grupo ou participante..."
+            aria-label="Pesquisar grupos"
+          />
+          <button
+            v-if="(abaAtiva === 'salas' && buscaSalas) || (abaAtiva === 'grupos' && buscaGrupos)"
+            type="button"
+            class="btn-clear-search"
+            @click="limparBuscaAtual"
+            aria-label="Limpar busca"
+          >
+            &times;
+          </button>
+        </div>
       </div>
 
-      <div v-else class="cards-grid">
-        <div 
-          v-for="sala in minhasSalas" 
-          :key="sala.id" 
-          class="glass-card sala-card clickable-card"
-          @click="abrirDetalhesSala(sala)"
-        >
-          <div class="card-top">
-            <div class="tags-left-wrap">
-              <span class="role-pill pill-vr">SALA VR</span>
-              <span :class="['situacao-badge', isSalaAtiva(sala) ? 'situacao-ativa' : 'situacao-inativa']">
-                <span class="situacao-dot"></span>
-                {{ isSalaAtiva(sala) ? 'Ativa' : 'Inativa' }}
-              </span>
-            </div>
-            <div class="card-top-actions">
-              <span class="target-tag">
-                {{ sala.targetType === 'grupo' ? '👥 Grupo' : '👤 Individual' }}
-              </span>
-              <button 
-                class="btn-card-delete-sala" 
-                :title="isSalaAtiva(sala) ? 'Sala ativa: exclusão bloqueada' : 'Excluir Sala VR'" 
-                :aria-label="isSalaAtiva(sala) ? 'Sala ativa: exclusão bloqueada' : 'Excluir Sala VR'"
-                @click.stop="confirmarExclusaoSala(sala)"
-                :disabled="excluindoSala || isSalaAtiva(sala)"
-                :class="{ 'btn-delete-disabled': isSalaAtiva(sala) }"
+      <!-- Sub-barra Contextual de Filtros e Layout -->
+      <div class="workspace-subbar">
+        <template v-if="abaAtiva === 'salas'">
+          <div class="chips-filter-group">
+            <button
+              type="button"
+              :class="['chip-filter-btn', { active: filtroSala === 'todas' }]"
+              @click="filtroSala = 'todas'"
+            >
+              Todas <span class="chip-num">{{ minhasSalas.length }}</span>
+            </button>
+            <button
+              type="button"
+              :class="['chip-filter-btn', { active: filtroSala === 'ativas' }]"
+              @click="filtroSala = 'ativas'"
+            >
+              Ao Vivo <span class="chip-num">{{ salasAtivasList.length }}</span>
+            </button>
+            <button
+              type="button"
+              :class="['chip-filter-btn', { active: filtroSala === 'com_oculos' }]"
+              @click="filtroSala = 'com_oculos'"
+            >
+              Com Óculos <span class="chip-num">{{ totalSalasComOculos }}</span>
+            </button>
+            <button
+              type="button"
+              :class="['chip-filter-btn', { active: filtroSala === 'sem_oculos' }]"
+              @click="filtroSala = 'sem_oculos'"
+            >
+              Sem Óculos <span class="chip-num">{{ totalSalasSemOculos }}</span>
+            </button>
+            <button
+              type="button"
+              :class="['chip-filter-btn', { active: filtroSala === 'inclusao' }]"
+              @click="filtroSala = 'inclusao'"
+            >
+              TEA / TDAH <span class="chip-num">{{ totalSalasInclusao }}</span>
+            </button>
+          </div>
+
+          <div class="subbar-right-tools">
+            <span class="workspace-hint">Clique em uma sala para abrir o console</span>
+            <div class="view-toggle-group" role="group" aria-label="Modo de visualização">
+              <button
+                type="button"
+                class="view-toggle-btn"
+                :class="{ active: modoVisualizacaoSalas === 'grid' }"
+                @click="modoVisualizacaoSalas = 'grid'"
+                title="Grade compacta"
+                aria-label="Grade compacta"
               >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="trash-icon-svg">
-                  <polyline points="3 6 5 6 21 6"></polyline>
-                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                  <line x1="10" y1="11" x2="10" y2="17"></line>
-                  <line x1="14" y1="11" x2="14" y2="17"></line>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                  <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                  <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+                  <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="view-toggle-btn"
+                :class="{ active: modoVisualizacaoSalas === 'lista' }"
+                @click="modoVisualizacaoSalas = 'lista'"
+                title="Lista compacta"
+                aria-label="Lista compacta"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="8" y1="6" x2="21" y2="6"></line>
+                  <line x1="8" y1="12" x2="21" y2="12"></line>
+                  <line x1="8" y1="18" x2="21" y2="18"></line>
+                  <circle cx="4" cy="6" r="1"></circle>
+                  <circle cx="4" cy="12" r="1"></circle>
+                  <circle cx="4" cy="18" r="1"></circle>
                 </svg>
               </button>
             </div>
           </div>
+        </template>
 
-          <h4 class="sala-name notranslate" translate="no">{{ sala.roomName || 'Sala sem nome' }}</h4>
-          
-          <div class="sala-chips-row">
-            <span class="chip-info">Mesas: {{ sala.numDesks || 0 }}</span>
-            <span class="chip-info">Alunos: {{ getTotalAlunosSala(sala) }}</span>
-            <span v-if="sala.numTEA" class="chip-info">🧩 {{ sala.numTEA }} TEA</span>
-            <span v-if="sala.numADHD" class="chip-info">⚡ {{ sala.numADHD }} TDAH</span>
-          </div>
-
-          <div class="sala-footer-status">
-            <span v-if="sala.activeHeadsetId" class="status-badge active-vr">
-              🥽 Óculos Conectado
-            </span>
-            <span v-else class="status-badge pending-vr">
-              ⚠️ Sem Óculos Vinculado
-            </span>
-            <span class="action-arrow">&rarr;</span>
-          </div>
-        </div>
-
-        <div v-if="minhasSalas.length === 0" class="empty-state-glass">
-          <span class="empty-emoji">🥽</span>
-          <h3>Nenhuma sala VR configurada</h3>
-          <p>Crie um ambiente virtual para que os alunos possam participar com o óculos VR.</p>
-          <router-link to="/criar-sala" class="btn-empty-action">
-            Criar Minha Primeira Sala VR
+        <template v-else>
+          <span class="workspace-hint">
+            Clique em um grupo para renomear, editar participantes ou encerrar mantendo os dados VR intactos.
+          </span>
+          <router-link to="/meus-grupos-facilitador" class="btn-subbar-cta">
+            + Criar Grupo
           </router-link>
+        </template>
+      </div>
+
+      <!-- SKELETON SHIMMER -->
+      <div v-if="(abaAtiva === 'salas' && loadingSalas) || (abaAtiva === 'grupos' && loadingGrupos)" class="workspace-skeleton">
+        <div class="compact-cards-grid">
+          <div v-for="n in 6" :key="n" class="skeleton-card shimmer"></div>
         </div>
       </div>
+
+      <!-- CONTEÚDO DAS ABAS -->
+      <Transition v-else name="workspace-tab" mode="out-in">
+        <!-- ABA 1: MINHAS SALAS VR -->
+        <div v-if="abaAtiva === 'salas'" key="tab-salas" class="workspace-body">
+          <div v-if="salasPaginadas.length === 0" class="empty-workspace-glass">
+            <div class="empty-icon-circle">🥽</div>
+            <h4>{{ minhasSalas.length === 0 ? 'Nenhuma sala VR configurada' : 'Nenhuma sala encontrada' }}</h4>
+            <p v-if="buscaSalas || filtroSala !== 'todas'">
+              Ajuste a busca ou remova o filtro ativo para visualizar outras salas.
+            </p>
+            <p v-else>
+              Crie um ambiente virtual para que os alunos possam participar usando o headset VR.
+            </p>
+            <div class="empty-actions-row">
+              <button
+                v-if="buscaSalas || filtroSala !== 'todas'"
+                type="button"
+                class="btn-empty-secondary"
+                @click="limparFiltrosSalas"
+              >
+                Limpar filtros
+              </button>
+              <router-link to="/criar-sala" class="btn-empty-primary">
+                + Nova Sala VR
+              </router-link>
+            </div>
+          </div>
+
+          <!-- Modo Grade Compacta -->
+          <div v-else-if="modoVisualizacaoSalas === 'grid'" class="compact-cards-grid">
+            <article
+              v-for="sala in salasPaginadas"
+              :key="sala.id"
+              class="compact-room-card"
+              :class="{ 'is-live-card': isSalaAtiva(sala) }"
+              tabindex="0"
+              @click="abrirDetalhesSala(sala)"
+              @keydown.enter="abrirDetalhesSala(sala)"
+            >
+              <div class="room-card-head">
+                <span :class="['status-pill', isSalaAtiva(sala) ? 'is-active' : 'is-idle']">
+                  <span class="status-dot"></span>
+                  {{ isSalaAtiva(sala) ? 'Ao Vivo' : 'Inativa' }}
+                </span>
+
+                <div class="room-head-right">
+                  <span class="target-pill notranslate" translate="no" :title="getTargetNome(sala)">
+                    {{ sala.targetType === 'grupo' ? `👥 ${getTargetNome(sala)}` : '👤 Individual' }}
+                  </span>
+                  <button
+                    type="button"
+                    class="btn-delete-room-icon"
+                    :class="{ 'is-locked': isSalaAtiva(sala) }"
+                    :disabled="excluindoSala"
+                    :title="isSalaAtiva(sala) ? 'Sala ao vivo: clique para ver o aviso de proteção' : 'Excluir Sala VR'"
+                    :aria-label="isSalaAtiva(sala) ? 'Sala ao vivo: exclusão bloqueada' : 'Excluir Sala VR'"
+                    @click.stop="confirmarExclusaoSala(sala)"
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="3 6 5 6 21 6"></polyline>
+                      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <h4 class="compact-room-title notranslate" translate="no" :title="sala.roomName">
+                {{ sala.roomName || 'Sala sem nome' }}
+              </h4>
+
+              <div class="compact-chips-row">
+                <span class="mini-chip">Mesas: {{ sala.numDesks || 0 }}</span>
+                <span class="mini-chip">Alunos: {{ getTotalAlunosSala(sala) }}</span>
+                <span v-if="Number(sala.numTEA || 0) > 0" class="mini-chip chip-tea">🧩 {{ sala.numTEA }} TEA</span>
+                <span v-if="Number(sala.numADHD || 0) > 0" class="mini-chip chip-tdah">⚡ {{ sala.numADHD }} TDAH</span>
+                <span v-if="getSessoesCountSala(sala) > 0" class="mini-chip chip-sessoes">
+                  {{ getSessoesCountSala(sala) }} {{ pluralizar(getSessoesCountSala(sala), 'sessão', 'sessões') }}
+                </span>
+              </div>
+
+              <div class="room-card-foot">
+                <span v-if="sala.activeHeadsetId" class="headset-tag connected notranslate" translate="no" :title="getHeadsetNome(sala)">
+                  🥽 {{ getHeadsetNome(sala) }}
+                </span>
+                <span v-else class="headset-tag pending">
+                  ⚠️ Sem Óculos
+                </span>
+                <span class="room-go-link">
+                  <span>Abrir Console</span>
+                  <span aria-hidden="true">&rarr;</span>
+                </span>
+              </div>
+            </article>
+          </div>
+
+          <!-- Modo Lista Compacta -->
+          <div v-else class="compact-rooms-list">
+            <div
+              v-for="sala in salasPaginadas"
+              :key="sala.id"
+              class="compact-room-row"
+              :class="{ 'is-live-row': isSalaAtiva(sala) }"
+              tabindex="0"
+              @click="abrirDetalhesSala(sala)"
+              @keydown.enter="abrirDetalhesSala(sala)"
+            >
+              <div class="row-main-info">
+                <span :class="['row-status-dot', isSalaAtiva(sala) ? 'is-active' : 'is-idle']" :title="isSalaAtiva(sala) ? 'Ao Vivo' : 'Inativa'"></span>
+                <div class="row-title-stack">
+                  <span class="row-room-name notranslate" translate="no">{{ sala.roomName || 'Sala sem nome' }}</span>
+                  <span class="row-room-meta">
+                    {{ sala.numDesks || 0 }} mesas &middot; {{ getTotalAlunosSala(sala) }} alunos &middot;
+                    <span class="notranslate" translate="no">{{ getTargetNome(sala) }}</span>
+                  </span>
+                </div>
+              </div>
+
+              <div class="row-badges-col">
+                <span v-if="Number(sala.numTEA || 0) > 0" class="mini-chip chip-tea">TEA {{ sala.numTEA }}</span>
+                <span v-if="Number(sala.numADHD || 0) > 0" class="mini-chip chip-tdah">TDAH {{ sala.numADHD }}</span>
+                <span v-if="getSessoesCountSala(sala) > 0" class="mini-chip chip-sessoes">{{ getSessoesCountSala(sala) }} sess.</span>
+              </div>
+
+              <div class="row-right-col">
+                <span v-if="sala.activeHeadsetId" class="headset-tag connected notranslate" translate="no">
+                  🥽 {{ getHeadsetNome(sala) }}
+                </span>
+                <span v-else class="headset-tag pending">Sem Óculos</span>
+                <button
+                  type="button"
+                  class="btn-delete-room-icon"
+                  :class="{ 'is-locked': isSalaAtiva(sala) }"
+                  :disabled="excluindoSala"
+                  :title="isSalaAtiva(sala) ? 'Sala ao vivo: exclusão bloqueada' : 'Excluir Sala VR'"
+                  @click.stop="confirmarExclusaoSala(sala)"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="3 6 5 6 21 6"></polyline>
+                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                  </svg>
+                </button>
+                <span class="room-go-arrow" aria-hidden="true">&rarr;</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Paginação Salas -->
+          <div v-if="totalPaginasSalas > 1" class="pagination-bar">
+            <span class="pagination-info">
+              Página {{ paginaSalas }} de {{ totalPaginasSalas }} ({{ salasFiltradas.length }} {{ pluralizar(salasFiltradas.length, 'sala', 'salas') }})
+            </span>
+            <div class="pagination-controls">
+              <button
+                type="button"
+                class="page-btn"
+                :disabled="paginaSalas <= 1"
+                @click="paginaSalas--"
+              >
+                &larr; Anterior
+              </button>
+              <button
+                type="button"
+                class="page-btn"
+                :disabled="paginaSalas >= totalPaginasSalas"
+                @click="paginaSalas++"
+              >
+                Próxima &rarr;
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ABA 2: MEUS GRUPOS -->
+        <div v-else key="tab-grupos" class="workspace-body">
+          <div v-if="gruposPaginados.length === 0" class="empty-workspace-glass">
+            <div class="empty-icon-circle">👥</div>
+            <h4>{{ meusGrupos.length === 0 ? 'Você ainda não criou nenhum grupo' : 'Nenhum grupo encontrado' }}</h4>
+            <p v-if="buscaGrupos">
+              Nenhum grupo ou participante corresponde a "{{ buscaGrupos }}".
+            </p>
+            <p v-else>
+              Crie um grupo para vincular professores ou alunos da instituição às suas salas VR.
+            </p>
+            <div class="empty-actions-row">
+              <button v-if="buscaGrupos" type="button" class="btn-empty-secondary" @click="buscaGrupos = ''">
+                Limpar busca
+              </button>
+              <router-link to="/meus-grupos-facilitador" class="btn-empty-primary">
+                + Criar Grupo
+              </router-link>
+            </div>
+          </div>
+
+          <div v-else class="compact-cards-grid">
+            <article
+              v-for="grupo in gruposPaginados"
+              :key="grupo.id"
+              class="compact-group-card"
+              tabindex="0"
+              @click="abrirDetalhes(grupo)"
+              @keydown.enter="abrirDetalhes(grupo)"
+            >
+              <div class="group-card-head">
+                <span class="group-active-pill">
+                  <span class="group-dot"></span>
+                  Ativo
+                </span>
+                <div class="group-head-badges">
+                  <span v-if="getSalasCountGrupo(grupo.id) > 0" class="mini-chip chip-vr-count">
+                    🥽 {{ getSalasCountGrupo(grupo.id) }} {{ pluralizar(getSalasCountGrupo(grupo.id), 'sala', 'salas') }}
+                  </span>
+                  <span class="member-count-pill">
+                    {{ grupo.participantes?.length || 0 }} {{ pluralizar(grupo.participantes?.length || 0, 'membro', 'membros') }}
+                  </span>
+                </div>
+              </div>
+
+              <h4 class="compact-group-title notranslate" translate="no" :title="grupo.nome">
+                {{ grupo.nome || 'Grupo sem nome' }}
+              </h4>
+              <p class="group-date-sub">
+                Criado em {{ formatDataCurta(grupo.criadoEm) }}
+              </p>
+
+              <div class="group-card-foot">
+                <div class="avatar-stack" aria-hidden="true">
+                  <span
+                    v-for="part in (grupo.participantes || []).slice(0, 4)"
+                    :key="part.id"
+                    class="stack-avatar notranslate"
+                    translate="no"
+                    :title="part.nome"
+                  >
+                    {{ getInitial(part.nome) }}
+                  </span>
+                  <span v-if="(grupo.participantes || []).length > 4" class="stack-more">
+                    +{{ grupo.participantes.length - 4 }}
+                  </span>
+                  <span v-if="!grupo.participantes || grupo.participantes.length === 0" class="stack-empty">
+                    Sem participantes
+                  </span>
+                </div>
+                <span class="room-go-link">
+                  <span>Gerenciar</span>
+                  <span aria-hidden="true">&rarr;</span>
+                </span>
+              </div>
+            </article>
+          </div>
+
+          <!-- Paginação Grupos -->
+          <div v-if="totalPaginasGrupos > 1" class="pagination-bar">
+            <span class="pagination-info">
+              Página {{ paginaGrupos }} de {{ totalPaginasGrupos }} ({{ gruposFiltrados.length }} {{ pluralizar(gruposFiltrados.length, 'grupo', 'grupos') }})
+            </span>
+            <div class="pagination-controls">
+              <button
+                type="button"
+                class="page-btn"
+                :disabled="paginaGrupos <= 1"
+                @click="paginaGrupos--"
+              >
+                &larr; Anterior
+              </button>
+              <button
+                type="button"
+                class="page-btn"
+                :disabled="paginaGrupos >= totalPaginasGrupos"
+                @click="paginaGrupos++"
+              >
+                Próxima &rarr;
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
     </section>
 
-    <!-- Side Panel Apple Glass de Detalhes e Gestão do Grupo -->
+    <!-- 5. SIDE PANEL APPLE GLASS DE GESTÃO DO GRUPO -->
     <Teleport to="body">
       <Transition name="glass-slide">
         <div v-if="grupoSelecionado" class="side-panel-overlay" @click.self="fecharDetalhes">
-          <div class="side-panel-glass">
-            
+          <div class="side-panel-glass" role="dialog" aria-modal="true" aria-label="Gerenciar grupo">
             <!-- Header do Painel -->
             <div class="panel-header-glass">
               <div class="header-left">
-                <span class="panel-kicker">GERENCIAR GRUPO</span>
-                
+                <span class="panel-kicker">GERENCIAR TURMA</span>
+
                 <!-- Edição inline de nome -->
                 <div v-if="editandoNome" class="edit-name-group">
-                  <input type="text" v-model="novoNomeGrupo" class="input-edit-name" placeholder="Nome do grupo" />
+                  <input
+                    v-model="novoNomeGrupo"
+                    type="text"
+                    class="input-edit-name"
+                    placeholder="Nome do grupo"
+                    maxlength="80"
+                    @keyup.enter="salvarNomeGrupo"
+                    @keyup.esc="cancelarEdicaoNome"
+                  />
                   <div class="name-actions">
-                    <button class="btn-name-save" @click="salvarNomeGrupo" :disabled="loadingAction" title="Salvar nome">
+                    <button type="button" class="btn-name-save" @click="salvarNomeGrupo" :disabled="loadingAction || !novoNomeGrupo.trim()" title="Salvar nome">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
                     </button>
-                    <button class="btn-name-cancel" @click="cancelarEdicaoNome" :disabled="loadingAction" title="Cancelar">
+                    <button type="button" class="btn-name-cancel" @click="cancelarEdicaoNome" :disabled="loadingAction" title="Cancelar">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                     </button>
                   </div>
@@ -235,30 +734,41 @@
 
                 <div v-else class="title-with-edit">
                   <h2 class="panel-title-text notranslate" translate="no">{{ grupoSelecionado.nome }}</h2>
-                  <button class="btn-icon-rename" title="Renomear Grupo" @click="iniciarEdicaoNome">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                  <button type="button" class="btn-icon-rename" title="Renomear grupo" @click="iniciarEdicaoNome">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                    </svg>
                   </button>
                 </div>
-                
-                <p class="data-badge">Criado em: {{ formatData(grupoSelecionado.criadoEm) }}</p>
+
+                <p class="data-badge">Criado em: {{ formatarData(grupoSelecionado.criadoEm) }}</p>
               </div>
 
-              <button class="btn-close-drawer" @click="fecharDetalhes" aria-label="Fechar painel">&times;</button>
+              <button type="button" class="btn-close-drawer" @click="fecharDetalhes" aria-label="Fechar painel">&times;</button>
             </div>
-            
+
             <!-- Corpo do Painel -->
             <div class="panel-body-glass">
+              <!-- Banner de Preservação Científica -->
+              <div class="integrity-shield-banner">
+                <span class="shield-icon" aria-hidden="true">🛡️</span>
+                <p>
+                  <strong>Dados preservados:</strong> sessões e resultados VR já realizados nunca são apagados ao remover participantes ou encerrar a turma.
+                </p>
+              </div>
+
               <div class="members-header-row">
                 <div class="members-title-group">
-                  <h4 class="members-title">Participantes</h4>
-                  <span class="count-badge">{{ grupoSelecionado.participantes ? grupoSelecionado.participantes.length : 0 }}</span>
+                  <h4 class="members-title">Participantes Atuais</h4>
+                  <span class="count-badge">{{ grupoSelecionado.participantes?.length || 0 }}</span>
                 </div>
-                <button class="btn-toggle-add" @click="toggleAddMember" :disabled="loadingAction">
+                <button type="button" class="btn-toggle-add" @click="toggleAddMember" :disabled="loadingAction">
                   {{ adicionandoMembros ? 'Fechar Busca' : '+ Adicionar Membros' }}
                 </button>
               </div>
 
-              <!-- Seção de Adicionar Membros com Busca -->
+              <!-- Seção de Adicionar Membros -->
               <Transition name="expand">
                 <div v-if="adicionandoMembros" class="add-members-glass-box">
                   <div class="search-input-wrapper">
@@ -266,104 +776,243 @@
                       <circle cx="11" cy="11" r="8"></circle>
                       <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                     </svg>
-                    <input 
-                      type="text" 
-                      v-model="searchQuery" 
-                      class="glass-search-input" 
-                      placeholder="Pesquisar por nome ou e-mail..." 
+                    <input
+                      v-model="searchQuery"
+                      type="text"
+                      class="glass-search-input"
+                      placeholder="Pesquisar por nome ou e-mail..."
                     />
                   </div>
 
-                  <div v-if="loadingMembros" class="sub-loading-glass" style="padding: 16px;">
+                  <div v-if="loadingMembros" class="sub-loading-glass">
                     <div class="mini-spinner"></div>
                     <span>Buscando membros disponíveis...</span>
                   </div>
 
                   <div v-else class="available-members-scroll">
                     <div v-for="user in membrosDisponiveisFiltrados" :key="user.id" class="available-member-chip">
-                      <div class="user-avatar-sm notranslate" translate="no">{{ (user.nome || 'U').charAt(0).toUpperCase() }}</div>
+                      <div class="user-avatar-sm notranslate" translate="no">{{ getInitial(user.nome) }}</div>
                       <div class="user-meta-info">
                         <span class="u-name notranslate" translate="no">{{ user.nome }}</span>
                         <span class="u-mail notranslate" translate="no">{{ user.email }}</span>
                       </div>
-                      <button class="btn-add-chip" title="Adicionar ao grupo" @click="adicionarParticipante(user)" :disabled="loadingAction">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                      <button
+                        type="button"
+                        class="btn-add-chip"
+                        title="Adicionar ao grupo"
+                        :disabled="loadingAction"
+                        @click="adicionarParticipante(user)"
+                      >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                          <line x1="12" y1="5" x2="12" y2="19"></line>
+                          <line x1="5" y1="12" x2="19" y2="12"></line>
+                        </svg>
                         <span>Adicionar</span>
                       </button>
                     </div>
-                    <p v-if="membrosDisponiveisFiltrados.length === 0" class="empty-hint-box">Nenhum novo membro disponível para adicionar.</p>
+                    <p v-if="membrosDisponiveisFiltrados.length === 0" class="empty-hint-box">
+                      Nenhum novo membro disponível para adicionar.
+                    </p>
                   </div>
                 </div>
               </Transition>
-              
-              <!-- Lista de Participantes Atuais -->
-              <div class="current-members-list" v-if="grupoSelecionado.participantes && grupoSelecionado.participantes.length > 0">
+
+              <!-- Lista de Participantes Atuais com Confirmação Inline -->
+              <div v-if="grupoSelecionado.participantes && grupoSelecionado.participantes.length > 0" class="current-members-list">
                 <div v-for="part in grupoSelecionado.participantes" :key="part.id" class="member-row-glass">
-                  <div class="member-avatar notranslate" translate="no">{{ (part.nome || 'U').charAt(0).toUpperCase() }}</div>
+                  <div class="member-avatar notranslate" translate="no">{{ getInitial(part.nome) }}</div>
                   <div class="member-info">
                     <span class="member-name notranslate" translate="no">{{ part.nome }}</span>
                     <span class="member-email notranslate" translate="no">{{ part.email }}</span>
                   </div>
-                  <span class="member-role-tag">{{ part.tipo || 'Aluno' }}</span>
-                  <button class="btn-remove-member" title="Remover do grupo" @click="removerParticipante(part)" :disabled="loadingAction">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-                  </button>
+
+                  <template v-if="confirmandoRemocaoId === part.id">
+                    <div class="inline-remove-confirm">
+                      <button
+                        type="button"
+                        class="btn-inline-cancel"
+                        :disabled="loadingAction"
+                        @click="confirmandoRemocaoId = null"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        class="btn-inline-confirm"
+                        :disabled="loadingAction"
+                        @click="removerParticipante(part)"
+                      >
+                        Remover
+                      </button>
+                    </div>
+                  </template>
+                  <template v-else>
+                    <span class="member-role-tag">{{ part.tipo || 'Aluno' }}</span>
+                    <button
+                      type="button"
+                      class="btn-remove-member"
+                      title="Remover participante do grupo"
+                      :disabled="loadingAction"
+                      @click="confirmandoRemocaoId = part.id"
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                      </svg>
+                    </button>
+                  </template>
                 </div>
               </div>
 
-              <div v-else class="empty-state-glass" style="margin-top: 16px;">
-                <p>Este grupo ainda não possui nenhum participante vinculado.</p>
+              <div v-else class="empty-drawer-box">
+                <p>Este grupo ainda não possui nenhum participante ativo vinculado.</p>
+              </div>
+
+              <!-- Histórico de Ex-participantes (se houver) -->
+              <div v-if="exParticipantesSelecionado.length > 0" class="ex-members-section">
+                <button
+                  type="button"
+                  class="btn-ex-toggle"
+                  @click="mostrarExParticipantes = !mostrarExParticipantes"
+                >
+                  <span>Ex-participantes com histórico preservado ({{ exParticipantesSelecionado.length }})</span>
+                  <span class="ex-chevron">{{ mostrarExParticipantes ? '▲' : '▼' }}</span>
+                </button>
+
+                <div v-if="mostrarExParticipantes" class="ex-members-list">
+                  <div v-for="ex in exParticipantesSelecionado" :key="ex.id" class="ex-member-row">
+                    <div class="ex-member-meta">
+                      <span class="ex-name notranslate" translate="no">{{ ex.nome }}</span>
+                      <span class="ex-date">Removido em {{ formatDataCurta(ex.removidoEm) }}</span>
+                    </div>
+                    <button
+                      type="button"
+                      class="btn-readd-chip"
+                      :disabled="loadingAction"
+                      @click="adicionarParticipante(ex)"
+                    >
+                      Readicionar
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
-            
+
             <!-- Rodapé do Painel -->
             <div class="panel-footer-glass">
-              <button class="btn-delete-group" @click="confirmarExclusaoGrupo" :disabled="loadingAction">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="btn-icon">
-                  <polyline points="3 6 5 6 21 6"></polyline>
-                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+              <button
+                type="button"
+                class="btn-close-group-danger"
+                :disabled="loadingAction"
+                @click="abrirModalEncerrarGrupo"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                  <line x1="9" y1="12" x2="15" y2="12"></line>
                 </svg>
-                Excluir Grupo
+                <span>Encerrar Grupo</span>
               </button>
-              <button class="btn-close-drawer-bottom" @click="fecharDetalhes">Concluir</button>
             </div>
-
           </div>
         </div>
       </Transition>
     </Teleport>
 
-    <!-- Modal Elegante de Confirmação de Exclusão de Sala VR (Substitui Alert Feio) -->
+    <!-- 6. MODAL APPLE GLASS DE ENCERRAMENTO DE GRUPO (SOFT DELETE) -->
     <Teleport to="body">
-      <Transition name="glass-modal">
-        <div v-if="salaParaExcluir" class="delete-modal-overlay" @click.self="cancelarExclusao">
-          <div class="delete-modal-box" @click.stop>
-            
-            <!-- Ícone de Alerta com Glow -->
-            <div class="delete-icon-wrapper">
-              <div class="delete-icon-circle">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="delete-warn-svg">
-                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
-                  <line x1="12" y1="9" x2="12" y2="13"></line>
-                  <line x1="12" y1="17" x2="12.01" y2="17"></line>
-                </svg>
-              </div>
+      <Transition name="glass-fade">
+        <div v-if="modalEncerrarGrupoAberto && grupoSelecionado" class="delete-modal-overlay" @click.self="modalEncerrarGrupoAberto = false">
+          <div class="delete-modal-glass" role="dialog" aria-modal="true" aria-label="Encerrar grupo">
+            <div class="delete-modal-icon amber">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M21 8v13H3V8"></path>
+                <path d="M1 3h22v5H1z"></path>
+                <path d="M10 12h4"></path>
+              </svg>
             </div>
 
-            <!-- Caso Sem Permissão -->
-            <template v-if="salaParaExcluir.semPermissao">
-              <h3 class="delete-modal-title">Ação Não Permitida</h3>
-              <p class="delete-modal-subdesc">
-                Você só possui autorização para excluir as salas VR que você mesmo criou.
+            <h3 class="delete-modal-title">Encerrar este grupo?</h3>
+            <div class="delete-modal-room-badge notranslate" translate="no">
+              <span class="room-badge-icon">👥</span>
+              <span class="room-name-text">{{ grupoSelecionado.nome }}</span>
+            </div>
+
+            <template v-if="grupoTemSalaAtiva(grupoSelecionado.id)">
+              <p class="delete-modal-desc">
+                Existe pelo menos uma sala VR vinculada a este grupo em estado <strong>Ao Vivo</strong>. Finalize a sessão ativa antes de encerrar o grupo.
               </p>
-              <div class="delete-modal-actions single-action">
-                <button class="btn-cancel-delete" @click="cancelarExclusao">
+              <div class="delete-modal-actions">
+                <button type="button" class="btn-cancel-delete" @click="modalEncerrarGrupoAberto = false">
                   Entendido
                 </button>
               </div>
             </template>
 
-            <!-- Caso Com Permissão: Confirmação Estilizada -->
+            <template v-else>
+              <div class="delete-modal-points">
+                <div class="delete-point-row">
+                  <span class="bullet-dot emerald"></span>
+                  <span>O grupo sairá da lista de turmas ativas para novas sessões.</span>
+                </div>
+                <div class="delete-point-row">
+                  <span class="bullet-dot emerald"></span>
+                  <span>Todos os resultados, métricas e sessões VR realizadas pelos alunos continuarão preservados nos relatórios.</span>
+                </div>
+              </div>
+
+              <div class="delete-modal-actions">
+                <button
+                  type="button"
+                  class="btn-cancel-delete"
+                  :disabled="loadingAction"
+                  @click="modalEncerrarGrupoAberto = false"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  class="btn-confirm-archive"
+                  :disabled="loadingAction"
+                  @click="executarEncerramentoGrupo"
+                >
+                  {{ loadingAction ? 'Encerrando...' : 'Confirmar Encerramento' }}
+                </button>
+              </div>
+            </template>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+
+    <!-- 7. MODAL APPLE GLASS DE EXCLUSÃO DE SALA VR -->
+    <Teleport to="body">
+      <Transition name="glass-fade">
+        <div v-if="salaParaExcluir" class="delete-modal-overlay" @click.self="cancelarExclusao">
+          <div class="delete-modal-glass" role="dialog" aria-modal="true" aria-label="Excluir Sala VR">
+            <div class="delete-modal-icon" :class="{ warning: salaParaExcluir.semPermissao }">
+              <svg v-if="salaParaExcluir.semPermissao" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+              </svg>
+              <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                <line x1="10" y1="11" x2="10" y2="17"></line>
+                <line x1="14" y1="11" x2="14" y2="17"></line>
+              </svg>
+            </div>
+
+            <template v-if="salaParaExcluir.semPermissao">
+              <h3 class="delete-modal-title">Exclusão Bloqueada</h3>
+              <p class="delete-modal-desc">{{ mensagemPermissao }}</p>
+              <div class="delete-modal-actions">
+                <button type="button" class="btn-cancel-delete" @click="cancelarExclusao">
+                  Entendido
+                </button>
+              </div>
+            </template>
+
             <template v-else>
               <h3 class="delete-modal-title">Excluir Sala VR?</h3>
               <div class="delete-modal-room-badge notranslate" translate="no">
@@ -378,7 +1027,7 @@
                 </div>
                 <div class="delete-point-row">
                   <span class="bullet-dot"></span>
-                  <span>Histórico, sessões e telemetria gerados no VR serão excluídos permanentemente.</span>
+                  <span>Histórico, sessões e telemetria gerados nesta sala serão excluídos permanentemente.</span>
                 </div>
                 <div class="delete-point-row alert">
                   <span class="bullet-dot red"></span>
@@ -391,112 +1040,91 @@
               </p>
 
               <div class="delete-modal-actions">
-                <button 
-                  class="btn-cancel-delete" 
-                  @click="cancelarExclusao" 
+                <button
+                  type="button"
+                  class="btn-cancel-delete"
                   :disabled="excluindoSala"
+                  @click="cancelarExclusao"
                 >
                   Cancelar
                 </button>
-                <button 
-                  class="btn-confirm-delete" 
-                  @click="executarExclusaoSala" 
+                <button
+                  type="button"
+                  class="btn-confirm-delete"
                   :disabled="excluindoSala"
+                  @click="executarExclusaoSala"
                 >
                   <span v-if="excluindoSala" class="btn-spinner-delete"></span>
-                  <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" class="trash-action-svg">
-                    <polyline points="3 6 5 6 21 6"></polyline>
-                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                  </svg>
                   <span>{{ excluindoSala ? 'Excluindo...' : 'Sim, Excluir Sala' }}</span>
                 </button>
               </div>
             </template>
-
           </div>
         </div>
       </Transition>
     </Teleport>
 
+    <!-- 8. TOAST FLUTUANTE APPLE GLASS -->
+    <Teleport to="body">
+      <Transition name="toast-slide">
+        <div v-if="toast.visible" :class="['glass-toast', `toast-${toast.type}`]" role="status" aria-live="polite">
+          <span class="toast-icon">{{ toast.type === 'error' ? '⚠️' : '✅' }}</span>
+          <span class="toast-msg">{{ toast.message }}</span>
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, computed } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { database } from '../../firebase' 
-import { ref as dbRef, get, set, remove, update, query, orderByChild, equalTo, onValue } from 'firebase/database'
-import { isSalaAtiva, getSituacaoLabel, getTotalAlunosSala } from '../../utils/salaUtils'
-
-const router = useRouter()
+import { database } from '../../firebase'
+import {
+  ref as dbRef,
+  get,
+  set,
+  remove,
+  update,
+  query,
+  orderByChild,
+  equalTo,
+  onValue
+} from 'firebase/database'
+import { isSalaAtiva, getTotalAlunosSala } from '../../utils/salaUtils'
+import { formatarData, pluralizar } from '../../services/resultadosService'
 
 const props = defineProps({
   userData: { type: Object, required: true }
 })
 
-const nomeInstituicao = ref('Carregando...')
+const router = useRouter()
+
+// Estado base
+const nomeInstituicao = ref('')
+const ultimaAtualizacaoTexto = ref('')
+const refreshing = ref(false)
+
 const meusGrupos = ref([])
+const todosGruposMap = ref({})
+const oculosMap = ref({})
 const loadingGrupos = ref(true)
-const grupoSelecionado = ref(null)
 
 const minhasSalas = ref([])
 const loadingSalas = ref(true)
-const salaSelecionada = ref(null)
 
-// Session Config State
-const participantesSala = ref([])
-const oculosDisponiveis = ref([])
-const loadingDetalhes = ref(false)
-const selectedActiveParticipant = ref(null)
-const selectedActiveOculos = ref(null)
-const salvandoAtivos = ref(false)
-const mensagemAtivos = ref('')
-const tipoMensagem = ref('')
-const filtroParticipante = ref('')
-const menuOculosAberto = ref(false)
-const dropdownOculosRef = ref(null)
+// Navegação & Filtros
+const abaAtiva = ref('salas')
+const buscaSalas = ref('')
+const filtroSala = ref('todas')
+const modoVisualizacaoSalas = ref('grid')
+const paginaSalas = ref(1)
 
-const toggleMenuOculos = () => {
-  if (salvandoAtivos.value || isSalaAtiva(salaSelecionada.value)) return
-  menuOculosAberto.value = !menuOculosAberto.value
-}
+const buscaGrupos = ref('')
+const paginaGrupos = ref(1)
 
-const selecionarOculos = (oculosId) => {
-  if (salvandoAtivos.value || isSalaAtiva(salaSelecionada.value)) return
-  if (oculosId && isOculosEmOutraSalaAtiva(oculosId)) return
-  selectedActiveOculos.value = oculosId
-  menuOculosAberto.value = false
-}
-
-const handleClickForaOculos = (e) => {
-  if (dropdownOculosRef.value && !dropdownOculosRef.value.contains(e.target)) {
-    menuOculosAberto.value = false
-  }
-}
-
-const facilitadorNome = computed(() => props.userData?.nome || 'Facilitador')
-
-const getShapeName = (shape) => {
-  if (shape === 1) return 'Semicírculo'
-  if (shape === 2) return 'Circular'
-  return 'Retangular'
-}
-
-const participantesFiltrados = computed(() => {
-  if (!filtroParticipante.value.trim()) return participantesSala.value
-  const q = filtroParticipante.value.toLowerCase()
-  return participantesSala.value.filter(p => 
-    (p.nome && p.nome.toLowerCase().includes(q)) ||
-    (p.email && p.email.toLowerCase().includes(q))
-  )
-})
-
-const selectedOculosObj = computed(() => {
-  if (!selectedActiveOculos.value) return null
-  return oculosDisponiveis.value.find(o => o.id === selectedActiveOculos.value) || null
-})
-
-// Edit state
+// Drawer do Grupo
+const grupoSelecionado = ref(null)
 const editandoNome = ref(false)
 const novoNomeGrupo = ref('')
 const adicionandoMembros = ref(false)
@@ -504,9 +1132,30 @@ const loadingMembros = ref(false)
 const membrosDisponiveis = ref([])
 const searchQuery = ref('')
 const loadingAction = ref(false)
+const confirmandoRemocaoId = ref(null)
+const mostrarExParticipantes = ref(false)
+const modalEncerrarGrupoAberto = ref(false)
 
+// Exclusão de Sala
+const excluindoSala = ref(false)
+const salaParaExcluir = ref(null)
+const mensagemPermissao = ref('')
+
+// Toast
+const toast = ref({ visible: false, message: '', type: 'success' })
+let toastTimer = null
+
+const mostrarToast = (message, type = 'success') => {
+  if (toastTimer) clearTimeout(toastTimer)
+  toast.value = { visible: true, message, type }
+  toastTimer = setTimeout(() => {
+    toast.value.visible = false
+  }, 3500)
+}
+
+// Computed auxiliares
 const initials = computed(() => {
-  const nome = props.userData.nome || '?'
+  const nome = props.userData?.nome || '?'
   const nomes = String(nome).trim().split(/\s+/)
   if (nomes.length === 1) {
     return nomes[0].length <= 4 ? nomes[0].toUpperCase() : nomes[0].substring(0, 2).toUpperCase()
@@ -514,152 +1163,355 @@ const initials = computed(() => {
   return (nomes[0][0] + nomes[nomes.length - 1][0]).toUpperCase()
 })
 
-const totalAlunosAlcancados = computed(() => {
-  return meusGrupos.value.reduce((acc, g) => acc + (g.participantes ? g.participantes.length : 0), 0)
+const getInitial = (nome) => {
+  return String(nome || 'U').trim().charAt(0).toUpperCase() || 'U'
+}
+
+const getSessoesCountSala = (sala) => {
+  if (!sala || !sala.Resultados || typeof sala.Resultados !== 'object') return 0
+  return Object.keys(sala.Resultados).length
+}
+
+const getTargetNome = (sala) => {
+  if (!sala) return 'Individual'
+  if (sala.targetType === 'grupo') {
+    return todosGruposMap.value[sala.targetId]?.nome || 'Grupo vinculado'
+  }
+  return 'Individual'
+}
+
+const getHeadsetNome = (sala) => {
+  if (!sala?.activeHeadsetId) return ''
+  return oculosMap.value[sala.activeHeadsetId] || 'Óculos Conectado'
+}
+
+const getSalasCountGrupo = (grupoId) => {
+  return minhasSalas.value.filter(s => s.targetType === 'grupo' && s.targetId === grupoId).length
+}
+
+const grupoTemSalaAtiva = (grupoId) => {
+  return minhasSalas.value.some(
+    s => s.targetType === 'grupo' && s.targetId === grupoId && isSalaAtiva(s)
+  )
+}
+
+const formatDataCurta = (isoString) => {
+  if (!isoString) return 'Recentemente'
+  const d = new Date(isoString)
+  if (Number.isNaN(d.getTime())) return 'Recentemente'
+  return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' })
+}
+
+// KPIs
+const salasAtivasList = computed(() => minhasSalas.value.filter(s => isSalaAtiva(s)))
+
+const totalSalasComOculos = computed(() =>
+  minhasSalas.value.filter(s => Boolean(s.activeHeadsetId)).length
+)
+
+const totalSalasSemOculos = computed(() =>
+  minhasSalas.value.length - totalSalasComOculos.value
+)
+
+const totalSalasInclusao = computed(() =>
+  minhasSalas.value.filter(s => Number(s.numTEA || 0) > 0 || Number(s.numADHD || 0) > 0).length
+)
+
+const percentualProntasHardware = computed(() => {
+  if (minhasSalas.value.length === 0) return 0
+  return Math.round((totalSalasComOculos.value / minhasSalas.value.length) * 100)
 })
 
-const fetchGrupos = async () => {
+const totalSessoesRealizadas = computed(() =>
+  minhasSalas.value.reduce((acc, s) => acc + getSessoesCountSala(s), 0)
+)
+
+const totalParticipantesUnicos = computed(() => {
+  const ids = new Set()
+  meusGrupos.value.forEach(g => {
+    ;(g.participantes || []).forEach(p => {
+      if (p?.id) ids.add(p.id)
+    })
+  })
+  return ids.size
+})
+
+// Filtros & Paginação de Salas VR
+const salasFiltradas = computed(() => {
+  let lista = minhasSalas.value
+
+  if (filtroSala.value === 'ativas') {
+    lista = lista.filter(s => isSalaAtiva(s))
+  } else if (filtroSala.value === 'com_oculos') {
+    lista = lista.filter(s => Boolean(s.activeHeadsetId))
+  } else if (filtroSala.value === 'sem_oculos') {
+    lista = lista.filter(s => !s.activeHeadsetId)
+  } else if (filtroSala.value === 'inclusao') {
+    lista = lista.filter(s => Number(s.numTEA || 0) > 0 || Number(s.numADHD || 0) > 0)
+  }
+
+  const q = buscaSalas.value.trim().toLowerCase()
+  if (q) {
+    lista = lista.filter(s => {
+      const nomeSala = (s.roomName || '').toLowerCase()
+      const nomeTarget = getTargetNome(s).toLowerCase()
+      const nomeOculos = getHeadsetNome(s).toLowerCase()
+      return nomeSala.includes(q) || nomeTarget.includes(q) || nomeOculos.includes(q)
+    })
+  }
+
+  return lista
+})
+
+const itensPorPaginaSalas = computed(() => (modoVisualizacaoSalas.value === 'grid' ? 6 : 8))
+
+const totalPaginasSalas = computed(() =>
+  Math.max(1, Math.ceil(salasFiltradas.value.length / itensPorPaginaSalas.value))
+)
+
+const salasPaginadas = computed(() => {
+  const inicio = (paginaSalas.value - 1) * itensPorPaginaSalas.value
+  return salasFiltradas.value.slice(inicio, inicio + itensPorPaginaSalas.value)
+})
+
+watch([buscaSalas, filtroSala, modoVisualizacaoSalas], () => {
+  paginaSalas.value = 1
+})
+
+watch(totalPaginasSalas, (novoTotal) => {
+  if (paginaSalas.value > novoTotal) paginaSalas.value = novoTotal
+})
+
+// Filtros & Paginação de Grupos
+const gruposFiltrados = computed(() => {
+  const q = buscaGrupos.value.trim().toLowerCase()
+  if (!q) return meusGrupos.value
+  return meusGrupos.value.filter(g => {
+    const nomeGrupo = (g.nome || '').toLowerCase()
+    const matchParticipante = (g.participantes || []).some(
+      p =>
+        (p.nome && p.nome.toLowerCase().includes(q)) ||
+        (p.email && p.email.toLowerCase().includes(q))
+    )
+    return nomeGrupo.includes(q) || matchParticipante
+  })
+})
+
+const itensPorPaginaGrupos = 6
+
+const totalPaginasGrupos = computed(() =>
+  Math.max(1, Math.ceil(gruposFiltrados.value.length / itensPorPaginaGrupos))
+)
+
+const gruposPaginados = computed(() => {
+  const inicio = (paginaGrupos.value - 1) * itensPorPaginaGrupos
+  return gruposFiltrados.value.slice(inicio, inicio + itensPorPaginaGrupos)
+})
+
+watch(buscaGrupos, () => {
+  paginaGrupos.value = 1
+})
+
+watch(totalPaginasGrupos, (novoTotal) => {
+  if (paginaGrupos.value > novoTotal) paginaGrupos.value = novoTotal
+})
+
+// Ações de navegação no Workspace
+const ativarAba = (aba) => {
+  abaAtiva.value = aba
+}
+
+const focarSalas = (filtro = 'todas') => {
+  abaAtiva.value = 'salas'
+  filtroSala.value = filtro
+}
+
+const focarProntidaoHardware = () => {
+  abaAtiva.value = 'salas'
+  filtroSala.value = totalSalasSemOculos.value > 0 ? 'sem_oculos' : 'com_oculos'
+}
+
+const limparBuscaAtual = () => {
+  if (abaAtiva.value === 'salas') buscaSalas.value = ''
+  else buscaGrupos.value = ''
+}
+
+const limparFiltrosSalas = () => {
+  buscaSalas.value = ''
+  filtroSala.value = 'todas'
+}
+
+// Ex-participantes no Drawer
+const exParticipantesSelecionado = computed(() => {
+  const ex = grupoSelecionado.value?.exParticipantes
+  if (!ex || typeof ex !== 'object') return []
+  return Object.keys(ex)
+    .map(key => ({ id: key, ...ex[key] }))
+    .sort((a, b) => new Date(b.removidoEm || 0) - new Date(a.removidoEm || 0))
+})
+
+// Carregamento Firebase
+const atualizarHoraSync = () => {
+  ultimaAtualizacaoTexto.value = new Date().toLocaleTimeString('pt-BR', {
+    hour: '2-digit',
+    minute: '2-digit'
+  })
+}
+
+const fetchDadosInstituicao = async () => {
+  if (!props.userData?.instituicaoId) {
+    meusGrupos.value = []
+    loadingGrupos.value = false
+    return
+  }
+
   try {
-    const gruposRef = dbRef(database, `instituicoes/${props.userData.instituicaoId}/grupos`)
-    const gruposSnap = await get(gruposRef)
-    if (gruposSnap.exists()) {
-      const gruposData = gruposSnap.val()
-      meusGrupos.value = Object.keys(gruposData)
-        .map(key => ({ id: key, ...gruposData[key] }))
-        .filter(g => g.facilitadorId === props.userData.id && g.status !== 'encerrado')
-        .sort((a, b) => new Date(b.criadoEm || 0) - new Date(a.criadoEm || 0))
+    const instRef = dbRef(database, `instituicoes/${props.userData.instituicaoId}`)
+    const snapshot = await get(instRef)
+
+    if (snapshot.exists()) {
+      const data = snapshot.val()
+      nomeInstituicao.value = data.nomeFaculdade || data.nomeInstituicao || 'Instituição Vinculada'
+
+      // Mapa de óculos VR
+      const oculosObj = data.oculos || {}
+      const novoOculosMap = {}
+      Object.keys(oculosObj).forEach(id => {
+        const item = oculosObj[id]
+        novoOculosMap[id] = item?.nome || item?.apelido || item?.deviceName || `Óculos ${id.slice(0, 6)}`
+      })
+      oculosMap.value = novoOculosMap
+
+      // Mapa de todos os grupos + meus grupos ativos
+      const gruposObj = data.grupos || {}
+      const mapaGrupos = {}
+      const meus = []
+
+      Object.keys(gruposObj).forEach(key => {
+        const grp = { id: key, ...gruposObj[key] }
+        mapaGrupos[key] = grp
+        if (grp.facilitadorId === props.userData.id && grp.status !== 'encerrado') {
+          meus.push(grp)
+        }
+      })
+
+      meus.sort((a, b) => new Date(b.criadoEm || 0) - new Date(a.criadoEm || 0))
+      todosGruposMap.value = mapaGrupos
+      meusGrupos.value = meus
+
+      // Mantém drawer sincronizado caso aberto
+      if (grupoSelecionado.value) {
+        const atualizado = meus.find(g => g.id === grupoSelecionado.value.id)
+        if (atualizado) {
+          grupoSelecionado.value = {
+            ...atualizado,
+            participantes: Array.isArray(atualizado.participantes) ? atualizado.participantes : []
+          }
+        }
+      }
     } else {
+      nomeInstituicao.value = 'Instituição Vinculada'
       meusGrupos.value = []
+      todosGruposMap.value = {}
+      oculosMap.value = {}
     }
+
+    atualizarHoraSync()
   } catch (error) {
-    console.error("Erro ao buscar grupos:", error)
+    console.error('Erro ao buscar dados da instituição:', error)
+    mostrarToast('Não foi possível atualizar os dados da instituição.', 'error')
+  } finally {
+    loadingGrupos.value = false
   }
 }
 
 let unsubSalasVR = null
 
 const fetchSalasVR = () => {
+  if (!props.userData?.id) {
+    loadingSalas.value = false
+    return
+  }
+
   try {
-    const qSalas = query(dbRef(database, 'classroom_configs'), orderByChild('facilitadorId'), equalTo(props.userData.id))
-    
+    const qSalas = query(
+      dbRef(database, 'classroom_configs'),
+      orderByChild('facilitadorId'),
+      equalTo(props.userData.id)
+    )
+
     if (unsubSalasVR) {
       unsubSalasVR()
       unsubSalasVR = null
     }
 
-    unsubSalasVR = onValue(qSalas, (salasSnap) => {
-      if (salasSnap.exists()) {
-        const salasData = salasSnap.val()
-        minhasSalas.value = Object.keys(salasData)
-          .map(key => ({ id: key, ...salasData[key] }))
-          .sort((a, b) => new Date(b.criadoEm || 0) - new Date(a.criadoEm || 0))
-
-        if (salaSelecionada.value) {
-          const updated = minhasSalas.value.find(s => s.id === salaSelecionada.value.id)
-          if (updated) {
-            salaSelecionada.value = { ...updated }
-          }
+    unsubSalasVR = onValue(
+      qSalas,
+      (salasSnap) => {
+        if (salasSnap.exists()) {
+          const salasData = salasSnap.val()
+          minhasSalas.value = Object.keys(salasData)
+            .map(key => ({ id: key, ...salasData[key] }))
+            .sort((a, b) => new Date(b.criadoEm || 0) - new Date(a.criadoEm || 0))
+        } else {
+          minhasSalas.value = []
         }
-      } else {
-        minhasSalas.value = []
+        loadingSalas.value = false
+        atualizarHoraSync()
+      },
+      (error) => {
+        console.error('Erro ao buscar salas VR:', error)
+        loadingSalas.value = false
       }
-      loadingSalas.value = false
-    }, (error) => {
-      console.error("Erro ao buscar salas VR:", error)
-      loadingSalas.value = false
-    })
+    )
   } catch (error) {
-    console.error("Erro ao buscar salas VR:", error)
+    console.error('Erro ao inicializar listener de salas VR:', error)
     loadingSalas.value = false
   }
 }
 
+const forcarAtualizacao = async () => {
+  if (refreshing.value) return
+  refreshing.value = true
+  try {
+    await fetchDadosInstituicao()
+    mostrarToast('Painel atualizado com sucesso.')
+  } finally {
+    refreshing.value = false
+  }
+}
+
+onMounted(async () => {
+  fetchSalasVR()
+  await fetchDadosInstituicao()
+})
+
 onUnmounted(() => {
-  document.removeEventListener('click', handleClickForaOculos)
   if (unsubSalasVR) {
     unsubSalasVR()
     unsubSalasVR = null
   }
+  if (toastTimer) clearTimeout(toastTimer)
 })
 
-onMounted(async () => {
-  document.addEventListener('click', handleClickForaOculos)
-  if (props.userData.instituicaoId) {
-    try {
-      const instRef = dbRef(database, `instituicoes/${props.userData.instituicaoId}`)
-      const snapshot = await get(instRef)
-      if (snapshot.exists()) {
-        const data = snapshot.val()
-        nomeInstituicao.value = data.nomeFaculdade || data.nomeInstituicao || 'Instituição Vinculada'
-      } else {
-        nomeInstituicao.value = 'Instituição Vinculada'
-      }
-      
-      await fetchGrupos()
-      await fetchSalasVR()
-    } catch (error) {
-      console.error("Erro ao inicializar facilitador:", error)
-    } finally {
-      loadingGrupos.value = false
-    }
-  } else {
-    loadingGrupos.value = false
-    loadingSalas.value = false
-  }
-})
-
-// ----- Detalhes do Grupo -----
-const abrirDetalhes = (grupo) => {
-  grupoSelecionado.value = { ...grupo }
-  if (!grupoSelecionado.value.participantes) {
-    grupoSelecionado.value.participantes = []
-  }
-  editandoNome.value = false
-  adicionandoMembros.value = false
-}
-
-const fecharDetalhes = () => {
-  grupoSelecionado.value = null
-  editandoNome.value = false
-  adicionandoMembros.value = false
-  searchQuery.value = ''
-}
-
-const formatData = (isoString) => {
-  if (!isoString) return 'Desconhecido'
-  const d = new Date(isoString)
-  return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-}
-
-const formatDataCurta = (isoString) => {
-  if (!isoString) return 'Recentemente'
-  const d = new Date(isoString)
-  return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
-}
-
-// ----- Detalhes da Sala VR -----
+// Detalhes da Sala VR
 const abrirDetalhesSala = (sala) => {
-  if (sala && sala.id) {
+  if (sala?.id) {
     router.push(`/configurar-sala/${sala.id}`)
   }
 }
 
-// ----- Exclusão de Sala VR (Facilitador / Facilitador Plus) -----
-const excluindoSala = ref(false)
-const salaParaExcluir = ref(null)
-const mensagemPermissao = ref('')
-
+// Exclusão de Sala VR
 const confirmarExclusaoSala = (sala) => {
-  if (!sala || !sala.id) return
+  if (!sala?.id) return
 
-  // Validação: não permitir excluir sala ativa
   if (isSalaAtiva(sala)) {
-    mensagemPermissao.value = "Esta sala está com status \"Ativa\" no momento. Finalize a atividade VR antes de tentar excluí-la."
+    mensagemPermissao.value =
+      'Esta sala está Ao Vivo no momento. Finalize a sessão VR antes de excluí-la.'
     salaParaExcluir.value = { ...sala, semPermissao: true }
     return
   }
 
-  // Validação: apenas o facilitador que criou a sala pode excluí-la
   const idsAutorizados = [
     props.userData.id,
     props.userData.uid,
@@ -668,7 +1520,7 @@ const confirmarExclusaoSala = (sala) => {
   ].filter(Boolean)
 
   if (sala.facilitadorId && !idsAutorizados.includes(sala.facilitadorId)) {
-    mensagemPermissao.value = "Você só tem permissão para excluir as salas que você mesmo criou."
+    mensagemPermissao.value = 'Você só tem permissão para excluir as salas que criou.'
     salaParaExcluir.value = { ...sala, semPermissao: true }
     return
   }
@@ -687,39 +1539,55 @@ const executarExclusaoSala = async () => {
   const salaId = salaParaExcluir.value.id
 
   if (isSalaAtiva(salaParaExcluir.value)) {
-    mensagemPermissao.value = "Esta sala está com status \"Ativa\" no momento e não pode ser excluída."
+    mensagemPermissao.value = 'Esta sala está Ao Vivo no momento e não pode ser excluída.'
     return
   }
 
   excluindoSala.value = true
   try {
-    // Verificação de última hora no banco
     const freshSnap = await get(dbRef(database, `classroom_configs/${salaId}`))
     if (freshSnap.exists() && isSalaAtiva(freshSnap.val())) {
-      mensagemPermissao.value = "Esta sala acabou de ser ativada e não pode ser excluída."
+      mensagemPermissao.value = 'Esta sala acabou de ser ativada e não pode ser excluída.'
       return
     }
 
-    const salaRef = dbRef(database, `classroom_configs/${salaId}`)
-    await remove(salaRef)
-
-    if (salaSelecionada.value?.id === salaId) {
-      fecharDetalhesSala()
-    }
-
+    await remove(dbRef(database, `classroom_configs/${salaId}`))
     minhasSalas.value = minhasSalas.value.filter(s => s.id !== salaId)
     cancelarExclusao()
+    mostrarToast('Sala VR excluída com sucesso.')
   } catch (error) {
-    console.error("Erro ao excluir sala VR:", error)
-    mensagemPermissao.value = "Ocorreu um erro ao excluir a sala. Tente novamente."
+    console.error('Erro ao excluir sala VR:', error)
+    mensagemPermissao.value = 'Ocorreu um erro ao excluir a sala. Tente novamente.'
   } finally {
     excluindoSala.value = false
   }
 }
 
-// ----- Edição de Nome -----
+// Drawer de Gestão do Grupo
+const abrirDetalhes = (grupo) => {
+  grupoSelecionado.value = {
+    ...grupo,
+    participantes: Array.isArray(grupo.participantes) ? [...grupo.participantes] : []
+  }
+  editandoNome.value = false
+  adicionandoMembros.value = false
+  confirmandoRemocaoId.value = null
+  mostrarExParticipantes.value = false
+  modalEncerrarGrupoAberto.value = false
+}
+
+const fecharDetalhes = () => {
+  grupoSelecionado.value = null
+  editandoNome.value = false
+  adicionandoMembros.value = false
+  searchQuery.value = ''
+  confirmandoRemocaoId.value = null
+  mostrarExParticipantes.value = false
+  modalEncerrarGrupoAberto.value = false
+}
+
 const iniciarEdicaoNome = () => {
-  novoNomeGrupo.value = grupoSelecionado.value.nome
+  novoNomeGrupo.value = grupoSelecionado.value?.nome || ''
   editandoNome.value = true
 }
 
@@ -729,33 +1597,41 @@ const cancelarEdicaoNome = () => {
 }
 
 const salvarNomeGrupo = async () => {
-  if (!novoNomeGrupo.value.trim()) return
+  const nomeLimpo = novoNomeGrupo.value.trim()
+  if (!nomeLimpo || !grupoSelecionado.value?.id) return
   loadingAction.value = true
   try {
-    const nomePath = dbRef(database, `instituicoes/${props.userData.instituicaoId}/grupos/${grupoSelecionado.value.id}/nome`)
-    await set(nomePath, novoNomeGrupo.value)
-    grupoSelecionado.value.nome = novoNomeGrupo.value
+    const nomePath = dbRef(
+      database,
+      `instituicoes/${props.userData.instituicaoId}/grupos/${grupoSelecionado.value.id}/nome`
+    )
+    await set(nomePath, nomeLimpo)
+    grupoSelecionado.value.nome = nomeLimpo
     editandoNome.value = false
-    await fetchGrupos()
+    await fetchDadosInstituicao()
+    mostrarToast('Nome do grupo atualizado.')
   } catch (error) {
-    console.error("Erro ao renomear:", error)
-    alert("Não foi possível renomear o grupo.")
+    console.error('Erro ao renomear:', error)
+    mostrarToast('Não foi possível renomear o grupo.', 'error')
   } finally {
     loadingAction.value = false
   }
 }
 
-// ----- Adicionar Membros -----
 const fetchMembrosDisponiveis = async () => {
   loadingMembros.value = true
   try {
-    if (!props.userData.instituicaoId) return
-    const qUsers = query(dbRef(database, 'usuarios'), orderByChild('instituicaoId'), equalTo(props.userData.instituicaoId))
+    if (!props.userData?.instituicaoId) return
+    const qUsers = query(
+      dbRef(database, 'usuarios'),
+      orderByChild('instituicaoId'),
+      equalTo(props.userData.instituicaoId)
+    )
     const snapshot = await get(qUsers)
     if (snapshot.exists()) {
       const todosUsuarios = snapshot.val()
-      const participantesIds = (grupoSelecionado.value.participantes || []).map(p => p.id)
-      
+      const participantesIds = (grupoSelecionado.value?.participantes || []).map(p => p.id)
+
       membrosDisponiveis.value = Object.keys(todosUsuarios)
         .map(key => ({ id: key, ...todosUsuarios[key] }))
         .filter(u => !participantesIds.includes(u.id))
@@ -764,7 +1640,8 @@ const fetchMembrosDisponiveis = async () => {
       membrosDisponiveis.value = []
     }
   } catch (error) {
-    console.error("Erro ao buscar membros:", error)
+    console.error('Erro ao buscar membros:', error)
+    mostrarToast('Erro ao carregar membros da instituição.', 'error')
   } finally {
     loadingMembros.value = false
   }
@@ -779,57 +1656,66 @@ const toggleAddMember = () => {
 }
 
 const membrosDisponiveisFiltrados = computed(() => {
-  if (!searchQuery.value) return membrosDisponiveis.value
-  const query = searchQuery.value.toLowerCase()
-  return membrosDisponiveis.value.filter(m => 
-    (m.nome && m.nome.toLowerCase().includes(query)) || 
-    (m.email && m.email.toLowerCase().includes(query))
+  const q = searchQuery.value.trim().toLowerCase()
+  if (!q) return membrosDisponiveis.value
+  return membrosDisponiveis.value.filter(
+    m =>
+      (m.nome && m.nome.toLowerCase().includes(q)) ||
+      (m.email && m.email.toLowerCase().includes(q))
   )
 })
 
 const adicionarParticipante = async (userToAdd) => {
+  if (!userToAdd?.id || !grupoSelecionado.value?.id) return
   loadingAction.value = true
   try {
     const novoParticipante = {
       id: userToAdd.id,
       nome: userToAdd.nome,
-      email: userToAdd.email,
+      email: userToAdd.email || '',
       tipo: userToAdd.tipoCadastro || userToAdd.tipo || 'Usuário'
     }
-    const jaExiste = (grupoSelecionado.value.participantes || []).some(p => p.id === userToAdd.id)
-    const novaLista = jaExiste
-      ? [...(grupoSelecionado.value.participantes || [])]
-      : [...(grupoSelecionado.value.participantes || []), novoParticipante]
-    
-    const grupoRef = dbRef(database, `instituicoes/${props.userData.instituicaoId}/grupos/${grupoSelecionado.value.id}`)
+
+    const atuais = grupoSelecionado.value.participantes || []
+    const jaExiste = atuais.some(p => p.id === userToAdd.id)
+    const novaLista = jaExiste ? [...atuais] : [...atuais, novoParticipante]
+
+    const grupoRef = dbRef(
+      database,
+      `instituicoes/${props.userData.instituicaoId}/grupos/${grupoSelecionado.value.id}`
+    )
     await update(grupoRef, {
       participantes: novaLista,
       [`exParticipantes/${userToAdd.id}`]: null,
       atualizadoEm: new Date().toISOString()
     })
-    
+
     grupoSelecionado.value.participantes = novaLista
-    if (grupoSelecionado.value.exParticipantes && typeof grupoSelecionado.value.exParticipantes === 'object') {
+    if (
+      grupoSelecionado.value.exParticipantes &&
+      typeof grupoSelecionado.value.exParticipantes === 'object'
+    ) {
       delete grupoSelecionado.value.exParticipantes[userToAdd.id]
     }
     membrosDisponiveis.value = membrosDisponiveis.value.filter(m => m.id !== userToAdd.id)
-    
-    await fetchGrupos()
+
+    await fetchDadosInstituicao()
+    mostrarToast(`${userToAdd.nome} adicionado ao grupo.`)
   } catch (error) {
-    console.error("Erro ao adicionar participante:", error)
-    alert("Não foi possível adicionar o participante.")
+    console.error('Erro ao adicionar participante:', error)
+    mostrarToast('Não foi possível adicionar o participante.', 'error')
   } finally {
     loadingAction.value = false
   }
 }
 
-// ----- Remover Membros (Preserva histórico em exParticipantes) -----
 const removerParticipante = async (partToRemove) => {
-  if (!confirm(`Tem certeza que deseja remover ${partToRemove.nome} do grupo? Os resultados VR já realizados serão preservados.`)) return
-  
+  if (!partToRemove?.id || !grupoSelecionado.value?.id) return
   loadingAction.value = true
   try {
-    const novaLista = (grupoSelecionado.value.participantes || []).filter(p => p.id !== partToRemove.id)
+    const novaLista = (grupoSelecionado.value.participantes || []).filter(
+      p => p.id !== partToRemove.id
+    )
     const exRegistro = {
       id: partToRemove.id,
       nome: partToRemove.nome || 'Ex-participante',
@@ -837,53 +1723,68 @@ const removerParticipante = async (partToRemove) => {
       tipo: partToRemove.tipo || 'Usuário',
       removidoEm: new Date().toISOString()
     }
-    
-    const grupoRef = dbRef(database, `instituicoes/${props.userData.instituicaoId}/grupos/${grupoSelecionado.value.id}`)
+
+    const grupoRef = dbRef(
+      database,
+      `instituicoes/${props.userData.instituicaoId}/grupos/${grupoSelecionado.value.id}`
+    )
     await update(grupoRef, {
       participantes: novaLista,
       [`exParticipantes/${partToRemove.id}`]: exRegistro,
       atualizadoEm: new Date().toISOString()
     })
-    
+
     grupoSelecionado.value.participantes = novaLista
-    if (!grupoSelecionado.value.exParticipantes || typeof grupoSelecionado.value.exParticipantes !== 'object') {
+    if (
+      !grupoSelecionado.value.exParticipantes ||
+      typeof grupoSelecionado.value.exParticipantes !== 'object'
+    ) {
       grupoSelecionado.value.exParticipantes = {}
     }
     grupoSelecionado.value.exParticipantes[partToRemove.id] = exRegistro
-    
+    confirmandoRemocaoId.value = null
+
     if (adicionandoMembros.value) {
       fetchMembrosDisponiveis()
     }
-    
-    await fetchGrupos()
+
+    await fetchDadosInstituicao()
+    mostrarToast(`${partToRemove.nome} removido. Resultados VR preservados.`)
   } catch (error) {
-    console.error("Erro ao remover participante:", error)
-    alert("Não foi possível remover o participante.")
+    console.error('Erro ao remover participante:', error)
+    mostrarToast('Não foi possível remover o participante.', 'error')
   } finally {
     loadingAction.value = false
   }
 }
 
-// ----- Encerrar Grupo (Soft delete preservando resultados VR) -----
-const confirmarExclusaoGrupo = async () => {
-  if (!confirm(`Deseja encerrar o grupo "${grupoSelecionado.value.nome}"? Ele sairá da lista de grupos ativos, mas todos os resultados e sessões VR continuarão preservados.`)) {
-    return
-  }
-  
+const abrirModalEncerrarGrupo = () => {
+  modalEncerrarGrupoAberto.value = true
+}
+
+const executarEncerramentoGrupo = async () => {
+  if (!grupoSelecionado.value?.id) return
+  if (grupoTemSalaAtiva(grupoSelecionado.value.id)) return
+
   loadingAction.value = true
   try {
-    const grupoPath = dbRef(database, `instituicoes/${props.userData.instituicaoId}/grupos/${grupoSelecionado.value.id}`)
+    const grupoPath = dbRef(
+      database,
+      `instituicoes/${props.userData.instituicaoId}/grupos/${grupoSelecionado.value.id}`
+    )
     await update(grupoPath, {
       status: 'encerrado',
       encerradoEm: new Date().toISOString(),
       encerradoPor: props.userData.id
     })
-    
+
+    const nomeEncerrado = grupoSelecionado.value.nome
     fecharDetalhes()
-    await fetchGrupos()
+    await fetchDadosInstituicao()
+    mostrarToast(`Grupo "${nomeEncerrado}" encerrado com histórico preservado.`)
   } catch (error) {
-    console.error("Erro ao encerrar grupo:", error)
-    alert("Ocorreu um erro ao encerrar o grupo.")
+    console.error('Erro ao encerrar grupo:', error)
+    mostrarToast('Ocorreu um erro ao encerrar o grupo.', 'error')
   } finally {
     loadingAction.value = false
   }
@@ -891,773 +1792,1455 @@ const confirmarExclusaoGrupo = async () => {
 </script>
 
 <style scoped>
-.role-view {
+.fac-home {
   width: 100%;
-  animation: glassFadeUp 0.5s ease both;
-}
-
-/* Hero Header Glass */
-.profile-hero-glass {
-  background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(24px) saturate(190%);
-  -webkit-backdrop-filter: blur(24px) saturate(190%);
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  border-radius: 24px;
-  padding: 28px 32px;
-  box-shadow: 0 12px 36px rgba(15, 23, 42, 0.05);
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  margin-bottom: 24px;
+  gap: 18px;
+  animation: bentoFadeIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.profile-hero-glass.plus-hero {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.85), rgba(245, 243, 255, 0.8));
-  border-color: rgba(221, 214, 254, 0.9);
-  box-shadow: 0 16px 40px rgba(139, 92, 246, 0.08);
+@keyframes bentoFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-.profile-header-content {
+/* 1. HEADER BENTO COMPACTO */
+.bento-header {
   display: flex;
   align-items: center;
-  gap: 24px;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  padding: 20px 24px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.74);
+  backdrop-filter: blur(24px) saturate(190%);
+  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
 }
 
-.user-avatar-glass {
-  width: 72px;
-  height: 72px;
-  min-width: 72px;
-  min-height: 72px;
-  border-radius: 20px;
-  background: linear-gradient(135deg, #10b981 0%, #0071e3 100%);
+.bento-header.plus-header {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.85), rgba(245, 243, 255, 0.82));
+  border-color: rgba(221, 214, 254, 0.95);
+  box-shadow: 0 12px 32px rgba(124, 58, 237, 0.08);
+}
+
+.bento-header-left {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.fac-avatar-glass {
+  width: 58px;
+  height: 58px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #0071e3 0%, #3b82f6 52%, #10b981 100%);
   color: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.35rem;
+  font-size: 1.2rem;
   font-weight: 800;
-  box-shadow: 0 8px 24px rgba(16, 185, 129, 0.3);
-  flex-shrink: 0;
-  overflow: hidden;
-  text-align: center;
-  padding: 4px;
   letter-spacing: -0.5px;
-  line-height: 1;
+  box-shadow: 0 8px 20px rgba(0, 113, 227, 0.28);
+  flex-shrink: 0;
 }
 
-.user-avatar-glass.plus-avatar {
-  background: linear-gradient(135deg, #8b5cf6 0%, #ec4899 100%);
-  box-shadow: 0 8px 24px rgba(139, 92, 246, 0.35);
+.fac-avatar-glass.plus-avatar {
+  background: linear-gradient(135deg, #7c3aed 0%, #6366f1 55%, #ec4899 100%);
+  box-shadow: 0 8px 20px rgba(124, 58, 237, 0.3);
 }
 
-.welcome-texts {
+.header-titles {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
 }
 
-.badge-row {
+.header-badge-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
-  margin-bottom: 4px;
 }
 
-.badge-role-tag {
+.role-badge-glass {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
+  padding: 3px 10px;
   border-radius: 9999px;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  background: rgba(236, 253, 245, 0.9);
-  border: 1px solid rgba(167, 243, 208, 0.9);
-  color: #059669;
+  background: rgba(236, 253, 245, 0.95);
+  border: 1px solid rgba(167, 243, 208, 0.95);
+  color: #047857;
 }
 
-.badge-role-tag.badge-plus {
-  background: linear-gradient(135deg, #f5f3ff, #ede9fe);
-  border-color: #ddd6fe;
-  color: #7c3aed;
-}
-
-.inst-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 9999px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  background: rgba(241, 245, 249, 0.85);
-  border: 1px solid rgba(226, 232, 240, 0.8);
-  color: #475569;
+.role-badge-glass.badge-plus {
+  background: rgba(245, 243, 255, 0.95);
+  border-color: rgba(221, 214, 254, 0.95);
+  color: #6d28d9;
 }
 
 .pulse-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+}
+
+.inst-pill-glass {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: rgba(239, 246, 255, 0.95);
+  border: 1px solid rgba(191, 219, 254, 0.95);
+  color: #1d4ed8;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sync-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #475569;
+  background: rgba(241, 245, 249, 0.9);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+}
+
+.sync-status-pill.is-syncing {
+  color: #0071e3;
+  background: rgba(239, 246, 255, 0.9);
+  border-color: rgba(191, 219, 254, 0.9);
+}
+
+.sync-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
   background: #10b981;
-  box-shadow: 0 0 8px #10b981;
 }
 
-.badge-plus .pulse-dot {
-  background: #8b5cf6;
-  box-shadow: 0 0 8px #8b5cf6;
+.sync-status-pill.is-syncing .sync-dot {
+  background: #0071e3;
+  animation: liveSonar 1.2s ease-in-out infinite;
 }
 
-.welcome-title {
+.fac-welcome-title {
   margin: 0;
-  font-size: 1.75rem;
+  font-size: 1.5rem;
   font-weight: 800;
   color: #0f172a;
   letter-spacing: -0.5px;
+  line-height: 1.2;
 }
 
 .highlight-gradient {
-  background: linear-gradient(135deg, #059669 0%, #0071e3 100%);
+  background: linear-gradient(135deg, #0071e3 0%, #059669 100%);
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
 .highlight-gradient.plus-gradient {
-  background: linear-gradient(135deg, #8b5cf6 0%, #ec4899 100%);
+  background: linear-gradient(135deg, #7c3aed 0%, #ec4899 100%);
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
-.welcome-subtitle {
+.fac-welcome-sub {
   margin: 0;
+  font-size: 0.88rem;
   color: #64748b;
-  font-size: 0.95rem;
 }
 
-/* Quick Actions Bar */
-.quick-actions-bar {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 14px;
-  padding-top: 18px;
-  border-top: 1px solid rgba(226, 232, 240, 0.7);
-}
-
-.quick-btn {
+.bento-header-actions {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 14px 18px;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.95);
-  cursor: pointer;
-  text-decoration: none;
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.03);
-  min-width: 0;
-}
-
-.quick-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 24px rgba(0, 113, 227, 0.12);
-}
-
-.quick-btn.primary:hover { border-color: rgba(0, 113, 227, 0.4); background: #eff6ff; }
-.quick-btn.secondary:hover { border-color: rgba(16, 185, 129, 0.4); background: #ecfdf5; }
-
-.q-icon { font-size: 1.5rem; flex-shrink: 0; }
-.q-text { display: flex; flex-direction: column; text-align: left; min-width: 0; overflow: hidden; }
-.q-title { font-size: 0.92rem; font-weight: 700; color: #0f172a; word-break: break-word; line-height: 1.25; }
-.q-desc { font-size: 0.76rem; color: #64748b; word-break: break-word; line-height: 1.25; }
-
-/* Stats Row */
-.stats-row {
-  display: flex;
+  gap: 8px;
   flex-wrap: wrap;
+}
+
+.icon-svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.btn-refresh-glass,
+.btn-secondary-glass,
+.btn-outline-glass,
+.btn-primary-gradient {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  white-space: nowrap;
+}
+
+.btn-refresh-glass,
+.btn-outline-glass {
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(203, 213, 225, 0.85);
+  color: #334155;
+}
+
+.btn-refresh-glass:hover:not(:disabled),
+.btn-outline-glass:hover {
+  background: #ffffff;
+  border-color: #94a3b8;
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.06);
+}
+
+.btn-refresh-glass:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.btn-refresh-glass.is-spinning .icon-svg {
+  animation: spinSmooth 0.85s linear infinite;
+}
+
+@keyframes spinSmooth {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.btn-secondary-glass {
+  background: rgba(236, 253, 245, 0.92);
+  border: 1px solid rgba(167, 243, 208, 0.95);
+  color: #047857;
+}
+
+.btn-secondary-glass:hover {
+  background: #d1fae5;
+  box-shadow: 0 8px 18px rgba(16, 185, 129, 0.16);
+}
+
+.btn-primary-gradient {
+  background: linear-gradient(135deg, #0071e3 0%, #2563eb 100%);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+  box-shadow: 0 8px 20px rgba(0, 113, 227, 0.25);
+}
+
+.btn-primary-gradient:hover {
+  box-shadow: 0 12px 26px rgba(0, 113, 227, 0.34);
+}
+
+/* 2. BENTO GRID DE 4 KPIs */
+.kpi-bento-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
-  margin-bottom: 32px;
 }
 
-.stat-pill {
+.kpi-bento-card {
+  position: relative;
+  text-align: left;
+  text-decoration: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.76);
+  backdrop-filter: blur(20px) saturate(190%);
+  -webkit-backdrop-filter: blur(20px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.04);
+  cursor: pointer;
+  transition: background-color 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+  animation: kpiSlideUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--stagger-idx, 0) * 60ms);
+  min-width: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+@keyframes kpiSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.kpi-bento-card:hover {
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 14px 28px rgba(0, 113, 227, 0.1);
+  border-color: rgba(191, 219, 254, 0.9);
+}
+
+.kpi-bento-card.is-focused {
+  border-color: rgba(0, 113, 227, 0.45);
+  box-shadow: 0 10px 26px rgba(0, 113, 227, 0.12), inset 0 0 0 1px rgba(0, 113, 227, 0.15);
+}
+
+.kpi-card-top {
   display: flex;
   align-items: center;
-  gap: 10px;
-  background: rgba(255, 255, 255, 0.65);
-  backdrop-filter: blur(16px);
-  padding: 10px 18px;
-  border-radius: 9999px;
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.02);
-}
-
-.stat-num {
-  font-size: 1.15rem;
-  font-weight: 800;
-  color: #059669;
-}
-
-.stat-label {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: #475569;
-}
-
-/* Content Sections */
-.content-section {
-  width: 100%;
-}
-
-.section-header {
-  display: flex;
   justify-content: space-between;
-  align-items: center;
-  margin-bottom: 18px;
+  gap: 8px;
 }
 
-.section-title-group {
+.kpi-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.45px;
+  color: #64748b;
+}
+
+.kpi-icon-box {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
-.section-title {
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: #0f172a;
-  letter-spacing: -0.3px;
-  margin: 0;
+.kpi-icon-box svg {
+  width: 17px;
+  height: 17px;
 }
 
-.count-badge {
-  font-size: 0.8rem;
-  font-weight: 700;
-  background: rgba(16, 185, 129, 0.1);
+.kpi-icon-box.blue {
+  background: #eff6ff;
+  color: #0071e3;
+  border: 1px solid #bfdbfe;
+}
+
+.kpi-icon-box.emerald {
+  background: #ecfdf5;
   color: #059669;
+  border: 1px solid #a7f3d0;
+}
+
+.kpi-icon-box.purple {
+  background: #f5f3ff;
+  color: #7c3aed;
+  border: 1px solid #ddd6fe;
+}
+
+.kpi-icon-box.amber {
+  background: #fffbeb;
+  color: #d97706;
+  border: 1px solid #fde68a;
+}
+
+.kpi-value-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.kpi-number {
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1;
+  letter-spacing: -0.6px;
+}
+
+.kpi-fraction {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.kpi-pct-pill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #b45309;
+  background: #fef3c7;
+  border: 1px solid #fde68a;
   padding: 2px 8px;
   border-radius: 9999px;
 }
 
-.btn-create-pill {
-  background: rgba(255, 255, 255, 0.85);
-  border: 1px solid rgba(203, 213, 225, 0.9);
-  padding: 6px 14px;
+.kpi-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
   border-radius: 9999px;
-  font-size: 0.82rem;
+  font-size: 0.72rem;
   font-weight: 700;
+  color: #15803d;
+  background: #dcfce7;
+  border: 1px solid #86efac;
+}
+
+.live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #16a34a;
+  animation: liveSonar 1.5s ease-in-out infinite;
+}
+
+.kpi-progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 9999px;
+  background: rgba(226, 232, 240, 0.85);
+  overflow: hidden;
+}
+
+.kpi-progress-fill {
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #f59e0b 0%, #10b981 100%);
+  transition: width 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.kpi-sub {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: #64748b;
+  line-height: 1.35;
+}
+
+.kpi-link-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   color: #0071e3;
-  text-decoration: none;
-  transition: all 0.2s ease;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02);
+  font-weight: 600;
 }
 
-.btn-create-pill:hover {
-  background: #eff6ff;
-  border-color: #bfdbfe;
-  transform: translateY(-1px);
+.arrow-slide {
+  transition: transform 0.2s ease;
 }
 
-/* Cards Grid Glass */
-.cards-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
-  gap: 20px;
+.kpi-bento-card:hover .arrow-slide {
+  transform: translateX(3px);
 }
 
-.glass-card {
-  background: rgba(255, 255, 255, 0.75);
-  backdrop-filter: blur(20px) saturate(190%);
-  -webkit-backdrop-filter: blur(20px) saturate(190%);
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  border-radius: 20px;
-  padding: 22px;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
-  transition: all 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+/* 3. FAIXA CONDICIONAL DE SESSÕES AO VIVO */
+.live-sessions-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 12px 18px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(220, 252, 231, 0.86) 0%, rgba(236, 253, 245, 0.9) 100%);
+  border: 1px solid rgba(134, 239, 172, 0.95);
+  box-shadow: 0 8px 20px rgba(22, 163, 74, 0.08);
+}
+
+.live-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sonar-beacon {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #16a34a;
+  box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.55);
+  animation: sonarPulse 1.8s infinite;
+}
+
+@keyframes sonarPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 9px rgba(22, 163, 74, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0);
+  }
+}
+
+@keyframes liveSonar {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(1.2);
+  }
+}
+
+.live-banner-title {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #166534;
+}
+
+.live-pills-track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex: 1;
+}
+
+.live-room-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(134, 239, 172, 0.95);
+  color: #14532d;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.live-room-pill:hover {
+  background: #ffffff;
+  box-shadow: 0 4px 12px rgba(22, 163, 74, 0.16);
+}
+
+.live-pill-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #16a34a;
+}
+
+.live-pill-headset {
+  font-weight: 500;
+  color: #15803d;
+  font-size: 0.75rem;
+}
+
+/* 4. WORKSPACE UNIFICADO */
+.workspace-glass-panel {
+  border-radius: 22px;
+  padding: 20px 22px;
+  background: rgba(255, 255, 255, 0.74);
+  backdrop-filter: blur(24px) saturate(190%);
+  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 12px 34px rgba(15, 23, 42, 0.05);
   display: flex;
   flex-direction: column;
+  gap: 16px;
 }
 
-.glass-card:hover {
-  transform: translateY(-4px);
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 16px 36px rgba(0, 113, 227, 0.1);
-  border-color: rgba(191, 219, 254, 0.8);
-}
-
-.clickable-card { cursor: pointer; }
-
-.card-top {
+.workspace-topbar {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  margin-bottom: 14px;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
 }
 
-.group-icon-pill {
-  width: 40px;
-  height: 40px;
+.segmented-tabs {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 4px;
+  border-radius: 14px;
+  background: rgba(241, 245, 249, 0.92);
+  border: 1px solid rgba(226, 232, 240, 0.95);
+  min-width: 280px;
+}
+
+.segmented-slider {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  height: calc(100% - 8px);
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.segmented-slider.is-right {
+  transform: translateX(100%);
+}
+
+.segmented-tab-btn {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border: none;
+  background: transparent;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #64748b;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.2s ease;
+}
+
+.segmented-tab-btn.active {
+  color: #0f172a;
+}
+
+.tab-count-pill {
+  padding: 1px 7px;
+  border-radius: 9999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: rgba(226, 232, 240, 0.75);
+  color: #334155;
+}
+
+.segmented-tab-btn.active .tab-count-pill {
+  background: #eff6ff;
+  color: #0071e3;
+}
+
+.workspace-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 260px;
+  max-width: 360px;
+}
+
+.search-svg {
+  position: absolute;
+  left: 12px;
+  width: 16px;
+  height: 16px;
+  color: #94a3b8;
+  pointer-events: none;
+}
+
+.workspace-search-input {
+  width: 100%;
+  padding: 9px 34px 9px 36px;
   border-radius: 12px;
-  background: linear-gradient(135deg, #ecfdf5, #d1fae5);
+  border: 1px solid rgba(203, 213, 225, 0.9);
+  background: rgba(255, 255, 255, 0.88);
+  font-size: 0.86rem;
+  color: #0f172a;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.workspace-search-input:focus {
+  border-color: #0071e3;
+  box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.12);
+}
+
+.btn-clear-search {
+  position: absolute;
+  right: 8px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: none;
+  background: #e2e8f0;
+  color: #475569;
+  font-size: 0.95rem;
+  line-height: 1;
+  cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #059669;
-  border: 1px solid #a7f3d0;
 }
 
-.group-icon-pill svg { width: 20px; height: 20px; }
-
-.member-count-badge {
-  font-size: 0.76rem;
-  font-weight: 700;
-  color: #059669;
-  background: #ecfdf5;
-  padding: 4px 10px;
-  border-radius: 9999px;
-  border: 1px solid #a7f3d0;
+/* Sub-barra de filtros */
+.workspace-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
-.grupo-title {
-  font-size: 1.2rem;
-  font-weight: 700;
-  color: #0f172a;
-  margin: 0 0 6px 0;
-}
-
-.date-created {
-  font-size: 0.78rem;
-  color: #94a3b8;
-  margin-bottom: 16px;
-}
-
-.card-footer-action {
-  margin-top: auto;
-  padding-top: 14px;
-  border-top: 1px solid rgba(226, 232, 240, 0.8);
-}
-
-.btn-action-text {
-  font-size: 0.86rem;
-  font-weight: 700;
-  color: #0071e3;
-}
-
-.role-pill.pill-vr {
-  font-size: 0.72rem;
-  font-weight: 700;
-  background: linear-gradient(135deg, #eff6ff, #f0fdf4);
-  color: #0071e3;
-  border: 1px solid #bfdbfe;
-  padding: 4px 10px;
-  border-radius: 9999px;
-}
-
-.tags-left-wrap {
+.chips-filter-group {
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
 }
 
-.situacao-badge {
+.chip-filter-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  padding: 3px 8px;
+  padding: 6px 11px;
   border-radius: 9999px;
-  letter-spacing: 0.2px;
-  transition: all 0.2s ease;
+  border: 1px solid rgba(203, 213, 225, 0.85);
+  background: rgba(255, 255, 255, 0.78);
+  color: #475569;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
-.situacao-badge.situacao-ativa {
+.chip-filter-btn:hover {
+  background: #ffffff;
+  border-color: #94a3b8;
+}
+
+.chip-filter-btn.active {
+  background: #0071e3;
+  border-color: #0071e3;
+  color: #ffffff;
+}
+
+.chip-num {
+  padding: 0 5px;
+  border-radius: 9999px;
+  background: rgba(15, 23, 42, 0.08);
+  font-size: 0.7rem;
+}
+
+.chip-filter-btn.active .chip-num {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.subbar-right-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.workspace-hint {
+  font-size: 0.78rem;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.btn-subbar-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 10px;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #047857;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 0.2s ease;
+}
+
+.btn-subbar-cta:hover {
+  background: #d1fae5;
+}
+
+.view-toggle-group {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(241, 245, 249, 0.9);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+}
+
+.view-toggle-btn {
+  width: 30px;
+  height: 28px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.view-toggle-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.view-toggle-btn.active {
+  background: #ffffff;
+  color: #0071e3;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+}
+
+/* Skeletons */
+.workspace-skeleton {
+  padding: 4px 0;
+}
+
+.skeleton-card {
+  height: 168px;
+  border-radius: 16px;
+  background: rgba(241, 245, 249, 0.9);
+}
+
+.shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+  animation: shimmerMove 1.4s infinite;
+}
+
+@keyframes shimmerMove {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* Cards Grids */
+.compact-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.compact-room-card,
+.compact-group-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(226, 232, 240, 0.92);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.03);
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  min-width: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.compact-room-card:hover,
+.compact-group-card:hover {
+  background: #ffffff;
+  border-color: rgba(147, 197, 253, 0.95);
+  box-shadow: 0 10px 24px rgba(0, 113, 227, 0.09);
+}
+
+.compact-room-card.is-live-card {
+  border-color: rgba(134, 239, 172, 0.95);
+  background: linear-gradient(180deg, rgba(240, 253, 244, 0.72) 0%, rgba(255, 255, 255, 0.94) 100%);
+}
+
+.room-card-head,
+.group-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.room-head-right,
+.group-head-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.status-pill.is-active {
   background: #dcfce7;
   color: #15803d;
   border: 1px solid #86efac;
 }
 
-.situacao-badge.situacao-inativa {
+.status-pill.is-idle {
   background: #f1f5f9;
   color: #64748b;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #e2e8f0;
 }
 
-.situacao-dot {
+.status-dot,
+.group-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  display: inline-block;
+  background: currentColor;
 }
 
-.situacao-ativa .situacao-dot {
+.target-pill {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.btn-delete-room-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  background: rgba(248, 250, 252, 0.9);
+  color: #64748b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.btn-delete-room-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.btn-delete-room-icon:hover:not(.is-locked) {
+  background: #fef2f2;
+  color: #dc2626;
+  border-color: #fecaca;
+}
+
+.btn-delete-room-icon.is-locked {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.compact-room-title,
+.compact-group-title {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compact-chips-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mini-chip {
+  padding: 3px 8px;
+  border-radius: 7px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  color: #475569;
+}
+
+.mini-chip.chip-tea {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #047857;
+}
+
+.mini-chip.chip-tdah {
+  background: #fff7ed;
+  border-color: #fed7aa;
+  color: #c2410c;
+}
+
+.mini-chip.chip-sessoes {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+}
+
+.mini-chip.chip-vr-count {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #0071e3;
+}
+
+.room-card-foot,
+.group-card-foot {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid rgba(226, 232, 240, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.headset-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  font-size: 0.73rem;
+  font-weight: 700;
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.headset-tag.connected {
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+
+.headset-tag.pending {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+.room-go-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #0071e3;
+}
+
+/* Lista Compacta de Salas */
+.compact-rooms-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.compact-room-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(226, 232, 240, 0.92);
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.compact-room-row:hover {
+  background: #ffffff;
+  border-color: #93c5fd;
+}
+
+.compact-room-row.is-live-row {
+  border-color: #86efac;
+  background: rgba(240, 253, 244, 0.78);
+}
+
+.row-main-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.row-status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.row-status-dot.is-active {
   background: #16a34a;
-  box-shadow: 0 0 6px #16a34a;
-  animation: pulseDot 1.8s infinite;
+  box-shadow: 0 0 8px rgba(22, 163, 74, 0.55);
 }
 
-.situacao-inativa .situacao-dot {
-  background: #94a3b8;
+.row-status-dot.is-idle {
+  background: #cbd5e1;
 }
 
-@keyframes pulseDot {
-  0% { transform: scale(0.95); opacity: 0.8; }
-  50% { transform: scale(1.3); opacity: 1; }
-  100% { transform: scale(0.95); opacity: 0.8; }
+.row-title-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
-.btn-delete-disabled {
-  opacity: 0.35 !important;
-  cursor: not-allowed !important;
-  filter: grayscale(1);
+.row-room-name {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #0f172a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.session-live-pulse-badge.badge-sala-ativa {
-  background: rgba(220, 252, 231, 0.9);
+.row-room-meta {
+  font-size: 0.76rem;
+  color: #64748b;
+}
+
+.row-badges-col,
+.row-right-col {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.room-go-arrow {
+  font-weight: 800;
+  color: #0071e3;
+}
+
+/* Grupos Cards */
+.group-active-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: #dcfce7;
   color: #15803d;
   border: 1px solid #86efac;
 }
 
-.session-live-pulse-badge.badge-sala-inativa {
-  background: rgba(241, 245, 249, 0.9);
-  color: #64748b;
-  border: 1px solid #cbd5e1;
-}
-
-.idle-beacon {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #94a3b8;
-  display: inline-block;
-}
-
-.sala-ativa-lock-alert {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  background: #fef2f2;
-  border: 1.5px solid #fecaca;
-  border-radius: 14px;
-  padding: 12px 16px;
-  margin-bottom: 20px;
-  color: #991b1b;
-}
-
-.lock-alert-icon {
-  font-size: 1.4rem;
-  flex-shrink: 0;
-}
-
-.lock-alert-text strong {
-  display: block;
-  font-size: 0.88rem;
+.member-count-pill {
+  padding: 3px 9px;
+  border-radius: 9999px;
+  font-size: 0.72rem;
   font-weight: 700;
-  margin-bottom: 2px;
-  color: #991b1b;
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #e2e8f0;
 }
 
-.lock-alert-text p {
-  font-size: 0.80rem;
+.group-date-sub {
   margin: 0;
-  line-height: 1.4;
-  color: #b91c1c;
+  font-size: 0.78rem;
+  color: #64748b;
 }
 
-.module-locked {
-  opacity: 0.9;
-}
-
-.field-disabled-locked {
-  background: #f1f5f9 !important;
-  color: #64748b !important;
-  cursor: not-allowed !important;
-}
-
-.card-disabled-locked {
-  cursor: not-allowed !important;
-  opacity: 0.65;
-}
-
-.btn-disabled-locked {
-  opacity: 0.45 !important;
-  cursor: not-allowed !important;
-}
-
-.card-top-actions {
+.avatar-stack {
   display: flex;
   align-items: center;
+}
+
+.stack-avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #0071e3, #10b981);
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #ffffff;
+  margin-left: -6px;
+}
+
+.stack-avatar:first-child {
+  margin-left: 0;
+}
+
+.stack-more {
+  margin-left: 5px;
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.stack-empty {
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+
+/* Paginação & Empty State */
+.pagination-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid rgba(226, 232, 240, 0.7);
+}
+
+.pagination-info {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.pagination-controls {
+  display: flex;
   gap: 8px;
 }
 
-.btn-card-delete-sala {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background: rgba(241, 245, 249, 0.85);
-  border: 1px solid #e2e8f0;
-  color: #94a3b8;
+.page-btn {
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(203, 213, 225, 0.9);
+  background: #ffffff;
+  color: #334155;
+  font-size: 0.78rem;
+  font-weight: 700;
   cursor: pointer;
-  padding: 0;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-  flex-shrink: 0;
 }
 
-.btn-card-delete-sala:hover:not(:disabled) {
-  background: #fee2e2;
-  border-color: #fca5a5;
-  color: #ef4444;
-  transform: scale(1.08);
-  box-shadow: 0 3px 10px rgba(239, 68, 68, 0.2);
-}
-
-.btn-card-delete-sala:disabled {
-  opacity: 0.5;
+.page-btn:disabled {
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
-.trash-icon-svg {
-  width: 14px;
-  height: 14px;
-  stroke: currentColor;
-}
-
-.target-tag {
-  font-size: 0.76rem;
-  font-weight: 600;
-  color: #475569;
-  background: rgba(241, 245, 249, 0.8);
-  padding: 3px 8px;
-  border-radius: 6px;
-}
-
-.sala-name {
-  font-size: 1.18rem;
-  font-weight: 700;
-  color: #0f172a;
-  margin: 0 0 12px 0;
-}
-
-.sala-chips-row {
+.empty-workspace-glass {
   display: flex;
-  gap: 8px;
-  margin-bottom: 16px;
-  flex-wrap: wrap;
-}
-
-.chip-info {
-  font-size: 0.76rem;
-  font-weight: 600;
-  color: #475569;
-  background: rgba(241, 245, 249, 0.8);
-  padding: 4px 8px;
-  border-radius: 6px;
-}
-
-.sala-footer-status {
-  margin-top: auto;
-  padding-top: 14px;
-  border-top: 1px solid rgba(226, 232, 240, 0.8);
-  display: flex;
-  justify-content: space-between;
+  flex-direction: column;
   align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 36px 20px;
+  border-radius: 16px;
+  background: rgba(248, 250, 252, 0.75);
+  border: 1px dashed rgba(203, 213, 225, 0.9);
 }
 
-.status-badge {
-  font-size: 0.78rem;
-  font-weight: 600;
-  border-radius: 6px;
-  padding: 3px 8px;
-}
-
-.status-badge.active-vr { background: #ecfdf5; color: #059669; }
-.status-badge.pending-vr { background: #fffbeb; color: #d97706; }
-
-.action-arrow {
-  font-size: 1.2rem;
-  color: #0071e3;
-  transition: transform 0.2s ease;
-}
-
-.sala-card:hover .action-arrow { transform: translateX(4px); }
-
-/* Loading & Empty States */
-.sub-loading-glass {
+.empty-icon-circle {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: #eff6ff;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  padding: 40px;
+  font-size: 1.5rem;
+}
+
+.empty-workspace-glass h4 {
+  margin: 4px 0 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.empty-workspace-glass p {
+  margin: 0;
+  font-size: 0.86rem;
   color: #64748b;
-  font-weight: 500;
+  max-width: 440px;
 }
 
-.mini-spinner {
-  width: 24px;
-  height: 24px;
-  border: 2.5px solid rgba(0, 113, 227, 0.2);
-  border-top-color: #0071e3;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+.empty-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  flex-wrap: wrap;
 }
 
-.empty-state-glass {
-  grid-column: 1 / -1;
-  text-align: center;
-  padding: 50px 20px;
-  background: rgba(255, 255, 255, 0.5);
-  backdrop-filter: blur(12px);
-  border: 2px dashed rgba(203, 213, 225, 0.8);
-  border-radius: 20px;
-  color: #64748b;
-}
-
-.empty-emoji { font-size: 2.5rem; display: block; margin-bottom: 10px; }
-.empty-state-glass h3 { font-size: 1.2rem; color: #0f172a; margin: 0 0 6px 0; }
-.empty-state-glass p { font-size: 0.9rem; margin: 0 0 16px 0; }
-
-.btn-empty-action {
-  display: inline-block;
-  background: #0071e3;
-  color: white;
-  padding: 10px 20px;
-  border-radius: 12px;
+.btn-empty-primary,
+.btn-empty-secondary {
+  padding: 8px 16px;
+  border-radius: 10px;
+  font-size: 0.82rem;
   font-weight: 700;
-  font-size: 0.9rem;
   text-decoration: none;
-  box-shadow: 0 4px 12px rgba(0, 113, 227, 0.2);
+  cursor: pointer;
 }
 
-/* Side Panel Drawer Glass */
+.btn-empty-primary {
+  background: #0071e3;
+  color: #ffffff;
+  border: none;
+}
+
+.btn-empty-secondary {
+  background: #ffffff;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+}
+
+/* 5. SIDE DRAWER DE GESTÃO DE GRUPO */
 .side-panel-overlay {
   position: fixed;
-  top: 0; left: 0;
-  width: 100vw; height: 100vh;
-  background: rgba(15, 23, 42, 0.4);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  z-index: 99999;
+  inset: 0;
+  z-index: 2000;
+  background: rgba(15, 23, 42, 0.36);
+  backdrop-filter: blur(6px);
   display: flex;
   justify-content: flex-end;
 }
 
 .side-panel-glass {
-  width: 520px;
-  max-width: 100vw;
+  width: min(480px, 100vw);
   height: 100%;
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(36px) saturate(200%);
-  -webkit-backdrop-filter: blur(36px) saturate(200%);
-  border-left: 1px solid rgba(255, 255, 255, 0.95);
-  box-shadow: -20px 0 60px rgba(15, 23, 42, 0.15);
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  border-left: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: -14px 0 40px rgba(15, 23, 42, 0.16);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .panel-header-glass {
-  padding: 24px 28px;
-  background: rgba(255, 255, 255, 0.7);
-  border-bottom: 1px solid rgba(226, 232, 240, 0.8);
+  padding: 22px 24px 16px;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.85);
   display: flex;
-  justify-content: space-between;
   align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-.header-left { flex: 1; padding-right: 12px; }
+.header-left {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
 
 .panel-kicker {
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   font-weight: 800;
-  color: #0071e3;
   letter-spacing: 0.8px;
-  display: block;
-  margin-bottom: 2px;
+  color: #0071e3;
 }
 
 .title-with-edit {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 4px;
 }
 
 .panel-title-text {
-  font-size: 1.45rem;
+  margin: 0;
+  font-size: 1.25rem;
   font-weight: 800;
   color: #0f172a;
-  margin: 0;
-  letter-spacing: -0.4px;
+  word-break: break-word;
 }
 
 .btn-icon-rename {
-  background: none;
-  border: none;
-  color: #94a3b8;
-  cursor: pointer;
-  padding: 4px;
-  display: flex;
-  border-radius: 6px;
-  transition: all 0.2s;
-}
-
-.btn-icon-rename:hover { background: #eff6ff; color: #0071e3; }
-.btn-icon-rename svg { width: 18px; height: 18px; }
-
-.data-badge {
-  font-size: 0.8rem;
-  color: #64748b;
-  margin: 0;
-}
-
-.btn-close-drawer {
-  background: rgba(241, 245, 249, 0.8);
-  border: 1px solid rgba(226, 232, 240, 0.8);
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  font-size: 1.4rem;
-  color: #64748b;
-  display: flex;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 0.2s;
+  flex-shrink: 0;
 }
 
-.btn-close-drawer:hover {
-  background: #fee2e2;
-  color: #ef4444;
-  border-color: #fca5a5;
+.btn-icon-rename svg {
+  width: 14px;
+  height: 14px;
 }
 
-/* Edit Name inline */
+.btn-icon-rename:hover {
+  background: #eff6ff;
+  color: #0071e3;
+  border-color: #bfdbfe;
+}
+
 .edit-name-group {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 4px;
 }
 
 .input-edit-name {
   flex: 1;
-  padding: 6px 12px;
-  border: 1.5px solid #0071e3;
+  min-width: 0;
+  padding: 8px 12px;
   border-radius: 10px;
-  font-size: 1.1rem;
+  border: 1px solid #0071e3;
+  font-size: 0.95rem;
   font-weight: 700;
-  color: #0f172a;
-  background: #ffffff;
   outline: none;
 }
 
-.name-actions { display: flex; gap: 4px; }
+.name-actions {
+  display: flex;
+  gap: 5px;
+}
 
-.btn-name-save, .btn-name-cancel {
-  width: 30px; height: 30px;
+.btn-name-save,
+.btn-name-cancel {
+  width: 32px;
+  height: 32px;
   border-radius: 8px;
   border: none;
   display: flex;
@@ -1666,22 +3249,73 @@ const confirmarExclusaoGrupo = async () => {
   cursor: pointer;
 }
 
-.btn-name-save { background: #10b981; color: white; }
-.btn-name-cancel { background: #e2e8f0; color: #475569; }
-.btn-name-save svg, .btn-name-cancel svg { width: 16px; height: 16px; }
+.btn-name-save svg,
+.btn-name-cancel svg {
+  width: 15px;
+  height: 15px;
+}
 
-/* Panel Body */
+.btn-name-save {
+  background: #10b981;
+  color: #ffffff;
+}
+
+.btn-name-cancel {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.data-badge {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #64748b;
+}
+
+.btn-close-drawer {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
 .panel-body-glass {
-  padding: 24px 28px;
-  overflow-y: auto;
   flex: 1;
+  overflow-y: auto;
+  padding: 18px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.integrity-shield-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(236, 253, 245, 0.9);
+  border: 1px solid rgba(167, 243, 208, 0.9);
+}
+
+.integrity-shield-banner p {
+  margin: 0;
+  font-size: 0.77rem;
+  color: #065f46;
+  line-height: 1.4;
 }
 
 .members-header-row {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  margin-bottom: 16px;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 .members-title-group {
@@ -1691,543 +3325,109 @@ const confirmarExclusaoGrupo = async () => {
 }
 
 .members-title {
-  font-size: 1.1rem;
-  font-weight: 700;
-  color: #0f172a;
   margin: 0;
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.count-badge {
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: #eff6ff;
+  color: #0071e3;
+  font-size: 0.75rem;
+  font-weight: 800;
 }
 
 .btn-toggle-add {
-  background: rgba(239, 246, 255, 0.9);
-  border: 1px solid rgba(191, 219, 254, 0.9);
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
   color: #0071e3;
-  padding: 6px 12px;
-  border-radius: 8px;
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s ease;
 }
 
-.btn-toggle-add:hover {
-  background: #dbeafe;
-}
-
-/* Add Members Area */
 .add-members-glass-box {
-  background: rgba(248, 250, 252, 0.9);
-  border: 1px solid rgba(226, 232, 240, 0.9);
-  border-radius: 16px;
-  padding: 16px;
-  margin-bottom: 20px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .search-input-wrapper {
   position: relative;
-  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
 }
 
 .search-icon {
   position: absolute;
-  left: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 18px;
-  height: 18px;
+  left: 10px;
+  width: 15px;
+  height: 15px;
   color: #94a3b8;
 }
 
 .glass-search-input {
   width: 100%;
-  padding: 10px 12px 10px 38px;
+  padding: 8px 10px 8px 32px;
   border-radius: 10px;
-  border: 1.5px solid rgba(203, 213, 225, 0.9);
+  border: 1px solid #cbd5e1;
   background: #ffffff;
-  font-size: 0.88rem;
+  font-size: 0.84rem;
   outline: none;
 }
 
-.glass-search-input:focus {
-  border-color: #0071e3;
+.sub-loading-glass {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  font-size: 0.82rem;
+  color: #64748b;
+}
+
+.mini-spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid #cbd5e1;
+  border-top-color: #0071e3;
+  animation: spinSmooth 0.8s linear infinite;
 }
 
 .available-members-scroll {
+  max-height: 210px;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  max-height: 180px;
-  overflow-y: auto;
+  gap: 6px;
 }
 
 .available-member-chip {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: #ffffff;
-  padding: 8px 12px;
+  padding: 8px 10px;
   border-radius: 10px;
-  border: 1px solid rgba(226, 232, 240, 0.8);
-}
-
-.user-avatar-sm {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #0071e3, #10b981);
-  color: white;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.78rem;
-  font-weight: 700;
-}
-
-.user-meta-info { display: flex; flex-direction: column; flex: 1; overflow: hidden; }
-.u-name { font-size: 0.86rem; font-weight: 700; color: #0f172a; }
-.u-mail { font-size: 0.74rem; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-.btn-add-chip {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  color: #0071e3;
-  padding: 5px 10px;
-  border-radius: 6px;
-  font-size: 0.76rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.btn-add-chip:hover { background: #0071e3; color: white; }
-.btn-add-chip svg { width: 14px; height: 14px; }
-
-.empty-hint-box { font-size: 0.8rem; color: #64748b; text-align: center; margin: 8px 0; }
-
-/* Current Members List */
-.current-members-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.member-row-glass {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
-  background: rgba(255, 255, 255, 0.7);
-  border: 1px solid rgba(226, 232, 240, 0.85);
-  border-radius: 14px;
-  transition: all 0.2s ease;
-}
-
-.member-row-glass:hover {
   background: #ffffff;
-  border-color: #cbd5e1;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
+  border: 1px solid #e2e8f0;
 }
 
+.user-avatar-sm,
 .member-avatar {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
   background: linear-gradient(135deg, #0071e3, #10b981);
-  color: white;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 700;
-  font-size: 0.88rem;
-  flex-shrink: 0;
-}
-
-.member-info { display: flex; flex-direction: column; flex: 1; overflow: hidden; }
-.member-name { font-size: 0.92rem; font-weight: 700; color: #0f172a; }
-.member-email { font-size: 0.78rem; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-.member-role-tag {
-  font-size: 0.7rem;
-  font-weight: 700;
-  color: #475569;
-  background: #f1f5f9;
-  padding: 3px 8px;
-  border-radius: 6px;
-}
-
-.btn-remove-member {
-  background: none;
-  border: none;
-  color: #94a3b8;
-  cursor: pointer;
-  padding: 6px;
-  border-radius: 6px;
-  display: flex;
-  transition: all 0.2s;
-}
-
-.btn-remove-member:hover {
-  background: #fee2e2;
-  color: #ef4444;
-}
-
-.btn-remove-member svg { width: 16px; height: 16px; }
-
-/* Panel Footer */
-.panel-footer-glass {
-  padding: 20px 28px;
-  border-top: 1px solid rgba(226, 232, 240, 0.8);
-  background: rgba(255, 255, 255, 0.7);
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.btn-delete-group {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: rgba(254, 242, 242, 0.85);
-  border: 1px solid rgba(254, 202, 202, 0.9);
-  color: #ef4444;
-  padding: 10px 16px;
-  border-radius: 12px;
-  font-size: 0.86rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.btn-delete-group:hover {
-  background: #fee2e2;
-  border-color: #ef4444;
-}
-
-.btn-close-drawer-bottom {
-  background: #0071e3;
-  color: white;
-  border: none;
-  padding: 10px 24px;
-  border-radius: 12px;
-  font-size: 0.9rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.btn-close-drawer-bottom:hover {
-  background: #0056b3;
-}
-
-/* Modal Apple Glass */
-.modal-overlay {
-  position: fixed;
-  top: 0; left: 0;
-  width: 100vw; height: 100vh;
-  background: rgba(15, 23, 42, 0.4);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  z-index: 100000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-}
-
-/* ============================================================ */
-/* NOVO MODAL DE CONFIGURAÇÃO DE SESSÃO VR (HUD TECNOLÓGICO & ZERO CORTE) */
-/* ============================================================ */
-.session-modal-container {
-  background: rgba(255, 255, 255, 0.98);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  width: 94vw;
-  max-width: 680px;
-  border-radius: 24px;
-  border: 1px solid rgba(0, 113, 227, 0.2);
-  box-shadow: 
-    0 24px 60px -12px rgba(15, 23, 42, 0.25),
-    0 0 0 1px rgba(0, 113, 227, 0.1),
-    0 10px 30px -5px rgba(0, 113, 227, 0.15);
-  overflow: hidden;
-  max-height: 92vh;
-  display: flex;
-  flex-direction: column;
-  animation: modalPop 0.28s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-@keyframes modalPop {
-  from { opacity: 0; transform: scale(0.96) translateY(12px); }
-  to { opacity: 1; transform: scale(1) translateY(0); }
-}
-
-.session-modal-header {
-  background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%);
-  padding: 24px 26px 20px 26px;
-  border-bottom: 1px solid rgba(226, 232, 240, 0.9);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.header-top-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.header-meta-left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.session-kicker-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.72rem;
-  font-weight: 800;
-  color: #0071e3;
-  text-transform: uppercase;
-  letter-spacing: 0.9px;
-  background: rgba(0, 113, 227, 0.08);
-  padding: 4px 10px;
-  border-radius: 9999px;
-  border: 1px solid rgba(0, 113, 227, 0.2);
-}
-
-.vr-tag-icon {
-  font-size: 0.85rem;
-}
-
-.session-target-badge {
-  font-size: 0.72rem;
-  font-weight: 700;
-  background: #f1f5f9;
-  color: #334155;
-  padding: 4px 10px;
-  border-radius: 9999px;
-  border: 1px solid #e2e8f0;
-}
-
-.session-live-pulse-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.7rem;
-  font-weight: 700;
-  color: #059669;
-  background: #ecfdf5;
-  border: 1px solid #a7f3d0;
-  padding: 3px 10px;
-  border-radius: 9999px;
-}
-
-.pulse-beacon {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #10b981;
-  box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
-  animation: beaconPulse 2s infinite;
-}
-
-@keyframes beaconPulse {
-  0% {
-    transform: scale(0.95);
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
-  }
-  70% {
-    transform: scale(1);
-    box-shadow: 0 0 0 6px rgba(16, 185, 129, 0);
-  }
-  100% {
-    transform: scale(0.95);
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
-  }
-}
-
-.header-title-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.session-room-title {
-  margin: 0;
-  font-size: 1.55rem;
-  font-weight: 800;
-  color: #0f172a;
-  letter-spacing: -0.5px;
-  line-height: 1.3;
-  word-break: break-word;
-  overflow-wrap: break-word;
-  white-space: normal;
-}
-
-.btn-close-session {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 50%;
-  width: 36px;
-  height: 36px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #64748b;
-  cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-  flex-shrink: 0;
-}
-
-.btn-close-session:hover {
-  background: #fee2e2;
-  color: #ef4444;
-  border-color: #fca5a5;
-  transform: rotate(90deg);
-  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.2);
-}
-
-.btn-close-session svg {
-  width: 18px;
-  height: 18px;
-}
-
-/* HUD Telemetry Cards (Zero Truncamento!) */
-.session-telemetry-hud {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 10px;
-  margin-top: 4px;
-}
-
-.telemetry-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
-  padding: 10px 14px;
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
-  transition: all 0.2s ease;
-}
-
-.telemetry-card:hover {
-  border-color: rgba(0, 113, 227, 0.3);
-  box-shadow: 0 4px 12px rgba(0, 113, 227, 0.06);
-  transform: translateY(-1px);
-}
-
-.telemetry-icon-box {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  background: rgba(0, 113, 227, 0.08);
-  border: 1px solid rgba(0, 113, 227, 0.15);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #0071e3;
-  flex-shrink: 0;
-  margin-top: 2px;
-}
-
-.telemetry-svg {
-  width: 16px;
-  height: 16px;
-}
-
-.telemetry-content {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-  flex: 1;
-}
-
-.telemetry-label {
-  font-size: 0.65rem;
-  font-weight: 800;
-  color: #64748b;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-}
-
-.telemetry-value {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: #1e293b;
-  line-height: 1.35;
-  white-space: normal;
-  word-break: break-word;
-  overflow-wrap: break-word;
-  text-overflow: clip;
-}
-
-.telemetry-value.highlight {
-  color: #0071e3;
-  font-weight: 700;
-}
-
-/* Modal Body */
-.session-modal-body {
-  padding: 24px 26px 26px 26px;
-  overflow-y: auto;
-  max-height: calc(92vh - 180px);
-}
-
-.session-loading-state {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 50px 20px;
-  color: #64748b;
-  font-weight: 600;
-}
-
-.session-form-flow {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-/* Step Module */
-.session-step-module {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 20px;
-  padding: 18px 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.02);
-  transition: border-color 0.2s ease;
-}
-
-.session-step-module:focus-within {
-  border-color: rgba(0, 113, 227, 0.35);
-}
-
-.module-header {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-}
-
-.module-number-badge {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #0071e3 0%, #0056b3 100%);
   color: #ffffff;
   font-size: 0.82rem;
   font-weight: 800;
@@ -2235,1134 +3435,353 @@ const confirmarExclusaoGrupo = async () => {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 4px 10px rgba(0, 113, 227, 0.3);
 }
 
-.module-title-group {
+.user-meta-info,
+.member-info {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  flex: 1;
   min-width: 0;
+  flex: 1;
 }
 
-.module-title-row {
-  display: flex;
+.u-name,
+.member-name {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #0f172a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.u-mail,
+.member-email {
+  font-size: 0.74rem;
+  color: #64748b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.btn-add-chip {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: none;
+  background: #0071e3;
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.btn-add-chip svg {
+  width: 13px;
+  height: 13px;
+}
+
+.empty-hint-box {
+  margin: 6px 0;
+  font-size: 0.8rem;
+  color: #64748b;
+  text-align: center;
+}
+
+.current-members-list {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
 }
 
-.module-heading {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 700;
-  color: #0f172a;
-}
-
-.module-subheading {
-  margin: 0;
-  font-size: 0.78rem;
-  color: #64748b;
-  line-height: 1.35;
-}
-
-.hardware-status-badge {
-  display: inline-flex;
+.member-row-glass {
+  display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  padding: 3px 10px;
-  border-radius: 9999px;
-  flex-shrink: 0;
-}
-
-.hardware-status-badge.connected {
-  background: #ecfdf5;
-  color: #059669;
-  border: 1px solid #a7f3d0;
-}
-
-.hardware-status-badge.pending {
-  background: #fffbeb;
-  color: #d97706;
-  border: 1px solid #fde68a;
-}
-
-.pulse-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #10b981;
-  animation: beaconPulse 2s infinite;
-}
-
-.idle-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #f59e0b;
-}
-
-.count-tech-badge {
-  font-size: 0.72rem;
-  font-weight: 700;
-  background: #eff6ff;
-  color: #0071e3;
-  border: 1px solid #bfdbfe;
-  padding: 3px 10px;
-  border-radius: 9999px;
-  flex-shrink: 0;
-}
-
-/* Custom Óculos Dropdown */
-.custom-oculos-dropdown-container {
-  position: relative;
-  width: 100%;
-}
-
-.custom-oculos-trigger {
-  width: 100%;
-  display: flex !important;
-  flex-direction: row !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  background: #ffffff;
-  border: 1.5px solid #cbd5e1;
-  border-radius: 16px;
-  padding: 10px 16px;
-  cursor: pointer;
-  box-sizing: border-box;
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
-  text-align: left;
-  user-select: none;
-}
-
-.custom-oculos-trigger:hover:not(.is-disabled) {
-  border-color: #0071e3;
-  background: #f8fafc;
-  box-shadow: 0 4px 14px rgba(0, 113, 227, 0.08);
-}
-
-.custom-oculos-dropdown-container.is-open .custom-oculos-trigger {
-  border-color: #0071e3;
-  background: #ffffff;
-  box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.14);
-}
-
-.custom-oculos-trigger.is-disabled {
-  background: #f1f5f9;
-  border-color: #e2e8f0;
-  cursor: not-allowed;
-  opacity: 0.65;
-}
-
-.trigger-left {
-  display: flex !important;
-  flex-direction: row !important;
-  align-items: center !important;
-  gap: 12px !important;
-  min-width: 0;
-  flex: 1;
-}
-
-.headset-icon-box {
-  width: 38px !important;
-  height: 38px !important;
-  min-width: 38px !important;
-  max-width: 38px !important;
+  gap: 10px;
+  padding: 10px 12px;
   border-radius: 12px;
-  background: rgba(0, 113, 227, 0.08);
-  border: 1px solid rgba(0, 113, 227, 0.15);
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  color: #0071e3;
-  font-size: 1.3rem;
-  flex-shrink: 0 !important;
-  overflow: hidden !important;
-  transition: all 0.2s ease;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
 }
 
-.headset-icon-box.has-selection {
-  background: linear-gradient(135deg, rgba(0, 113, 227, 0.15), rgba(16, 185, 129, 0.15));
-  border-color: #93c5fd;
-  box-shadow: 0 4px 12px rgba(0, 113, 227, 0.12);
-}
-
-.vr-headset-svg {
-  width: 20px !important;
-  height: 20px !important;
-  min-width: 20px !important;
-  max-width: 20px !important;
-  flex-shrink: 0 !important;
-  display: block !important;
-}
-
-.trigger-label-group {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.selected-oculos-title {
-  font-size: 0.95rem;
-  font-weight: 700;
-  color: #0f172a;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.selected-oculos-sub {
-  font-size: 0.78rem;
-  color: #64748b;
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.placeholder-oculos-title {
-  font-size: 0.92rem;
-  font-weight: 600;
-  color: #64748b;
-}
-
-.placeholder-oculos-sub {
-  font-size: 0.76rem;
-  color: #94a3b8;
-}
-
-.trigger-chevron {
-  width: 22px !important;
-  height: 22px !important;
-  min-width: 22px !important;
-  max-width: 22px !important;
-  color: #64748b;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-  flex-shrink: 0 !important;
-}
-
-.trigger-chevron svg {
-  width: 18px !important;
-  height: 18px !important;
-  min-width: 18px !important;
-  max-width: 18px !important;
-  flex-shrink: 0 !important;
-  display: block !important;
-}
-
-.trigger-chevron.is-flipped {
-  transform: rotate(180deg);
-  color: #0071e3;
-}
-
-/* Dropdown Menu Glass */
-.custom-oculos-menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 0;
-  right: 0;
-  z-index: 100;
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  border: 1.5px solid rgba(0, 113, 227, 0.2);
-  border-radius: 18px;
-  padding: 10px;
-  box-shadow: 0 20px 48px rgba(15, 23, 42, 0.12), 0 4px 16px rgba(0, 113, 227, 0.08);
-}
-
-.menu-header-hint {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 6px 10px 8px 10px;
-  font-size: 0.72rem;
-  font-weight: 800;
-  color: #94a3b8;
-  letter-spacing: 0.5px;
-  border-bottom: 1px solid #f1f5f9;
-  margin-bottom: 6px;
-}
-
-.count-badge-sub {
-  background: #f1f5f9;
-  color: #64748b;
-  padding: 2px 7px;
+.member-role-tag {
+  padding: 2px 8px;
   border-radius: 9999px;
+  background: #f1f5f9;
+  color: #475569;
   font-size: 0.7rem;
   font-weight: 700;
 }
 
-.menu-items-scroll {
-  max-height: 280px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-right: 4px;
-}
-
-.menu-items-scroll::-webkit-scrollbar {
-  width: 5px;
-}
-
-.menu-items-scroll::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 9999px;
-}
-
-/* Oculos Menu Item */
-.oculos-menu-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px;
-  border-radius: 14px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  background: transparent;
-  border: 1px solid transparent;
-  gap: 12px;
-}
-
-.oculos-menu-item:hover:not(.is-blocked) {
-  background: rgba(0, 113, 227, 0.05);
-  border-color: rgba(0, 113, 227, 0.15);
-  transform: translateX(2px);
-}
-
-.oculos-menu-item.is-active {
-  background: rgba(0, 113, 227, 0.08);
-  border-color: #93c5fd;
-}
-
-.oculos-menu-item.is-blocked {
-  opacity: 0.55;
-  cursor: not-allowed;
-  background: #f8fafc;
-}
-
-.item-icon-box {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.25rem;
-  flex-shrink: 0;
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
-}
-
-.item-icon-box.vr-icon.is-active {
-  background: linear-gradient(135deg, #0071e3, #3b82f6);
-  color: white;
-  box-shadow: 0 4px 12px rgba(0, 113, 227, 0.25);
-}
-
-.item-icon-box.none-icon {
-  color: #94a3b8;
-}
-
-.item-text-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  flex-grow: 1;
-  min-width: 0;
-}
-
-.item-title-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.item-title {
-  font-size: 0.92rem;
-  font-weight: 700;
-  color: #0f172a;
-}
-
-.badge-numero-oculos {
-  font-size: 0.74rem;
-  font-weight: 600;
-  background: #f1f5f9;
-  color: #475569;
-  padding: 2px 7px;
-  border-radius: 6px;
-  border: 1px solid #e2e8f0;
-}
-
-.item-desc {
-  font-size: 0.76rem;
-  color: #94a3b8;
-}
-
-.item-status-warning {
-  font-size: 0.74rem;
-  font-weight: 600;
-  color: #dc2626;
-}
-
-.item-status-active {
-  font-size: 0.74rem;
-  font-weight: 600;
-  color: #0071e3;
-}
-
-.item-status-avail {
-  font-size: 0.74rem;
-  color: #10b981;
-  font-weight: 500;
-}
-
-.item-check {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: #0071e3;
-  color: white;
-  font-size: 0.78rem;
-  font-weight: 800;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.badge-selected-pill {
-  font-size: 0.74rem;
-  font-weight: 700;
-  background: #0071e3;
-  color: white;
-  padding: 3px 10px;
-  border-radius: 9999px;
-  box-shadow: 0 2px 8px rgba(0, 113, 227, 0.3);
-}
-
-.badge-locked-pill {
-  font-size: 0.72rem;
-  font-weight: 700;
-  background: #fee2e2;
-  color: #b91c1c;
-  border: 1px solid #fca5a5;
-  padding: 2px 8px;
-  border-radius: 9999px;
-}
-
-.action-arrow-sub {
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: #0071e3;
-  opacity: 0;
-  transform: translateX(-4px);
-  transition: all 0.2s ease;
-}
-
-.oculos-menu-item:hover:not(.is-blocked) .action-arrow-sub {
-  opacity: 1;
-  transform: translateX(0);
-}
-
-.empty-dropdown-message {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 16px;
-  color: #64748b;
-  font-size: 0.84rem;
-  justify-content: center;
-}
-
-/* Dropdown Animation */
-.dropdown-scale-enter-active,
-.dropdown-scale-leave-active {
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.dropdown-scale-enter-from,
-.dropdown-scale-leave-to {
-  opacity: 0;
-  transform: translateY(-8px) scale(0.97);
-}
-
-/* Active Headset Preview */
-.active-headset-preview {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  background: linear-gradient(135deg, rgba(0, 113, 227, 0.06) 0%, rgba(2, 132, 199, 0.04) 100%);
-  border: 1.5px solid rgba(0, 113, 227, 0.25);
-  border-radius: 14px;
-  padding: 12px 16px;
-  overflow: hidden;
-  animation: modalPop 0.2s ease-out;
-}
-
-.preview-glow-bar {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 4px;
-  background: linear-gradient(180deg, #0071e3, #38bdf8);
-}
-
-.hw-icon {
-  font-size: 1.3rem;
-  flex-shrink: 0;
-}
-
-.preview-meta-col {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  flex: 1;
-  min-width: 0;
-}
-
-.preview-model {
-  font-size: 0.92rem;
-  font-weight: 700;
-  color: #0071e3;
-  line-height: 1.3;
-  white-space: normal;
-  word-break: break-word;
-  overflow-wrap: break-word;
-}
-
-.preview-sub {
-  font-size: 0.76rem;
-  color: #475569;
-  font-weight: 500;
-  line-height: 1.3;
-  white-space: normal;
-  word-break: break-word;
-  overflow-wrap: break-word;
-}
-
-.preview-state-tag {
-  flex-shrink: 0;
-}
-
-.tag-signal {
-  font-size: 0.65rem;
-  font-weight: 800;
-  background: #059669;
-  color: #ffffff;
-  padding: 3px 8px;
-  border-radius: 6px;
-  letter-spacing: 0.5px;
-  box-shadow: 0 2px 6px rgba(5, 150, 105, 0.3);
-}
-
-.empty-warn-tech {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.8rem;
-  color: #d97706;
-  margin: 2px 0 0 0;
-  font-weight: 500;
-  line-height: 1.35;
-}
-
-.warn-svg {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-}
-
-/* Digital Student VR Pass (Aluno Individual) */
-.digital-student-pass {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  background: linear-gradient(135deg, #ffffff 0%, #f0f7ff 100%);
-  border: 1.5px solid #bfdbfe;
-  border-radius: 16px;
-  padding: 14px 18px;
-  box-shadow: 0 4px 14px rgba(0, 113, 227, 0.08);
-  overflow: hidden;
-}
-
-.pass-accent-light {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 5px;
-  background: linear-gradient(180deg, #0071e3, #60a5fa);
-}
-
-.pass-avatar-box {
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #0071e3 0%, #0056b3 100%);
-  color: #ffffff;
-  font-weight: 800;
-  font-size: 1.1rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  box-shadow: 0 4px 12px rgba(0, 113, 227, 0.28);
-  border: 2px solid #ffffff;
-}
-
-.pass-details-box {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  flex: 1;
-  min-width: 0;
-}
-
-.pass-identity-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.pass-role-micro {
-  font-size: 0.65rem;
-  font-weight: 800;
-  color: #0071e3;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-}
-
-.pass-chip-verified {
-  font-size: 0.68rem;
-  font-weight: 700;
-  background: #ecfdf5;
-  color: #059669;
-  padding: 2px 7px;
-  border-radius: 6px;
-  border: 1px solid #a7f3d0;
-}
-
-.pass-name {
-  font-size: 1rem;
-  font-weight: 700;
-  color: #0f172a;
-  line-height: 1.35;
-  white-space: normal;
-  word-break: break-word;
-  overflow-wrap: break-word;
-}
-
-.pass-email {
-  font-size: 0.8rem;
-  color: #64748b;
-  line-height: 1.35;
-  white-space: normal;
-  word-break: break-word;
-  overflow-wrap: break-word;
-}
-
-/* Group Selection Zone */
-.group-selection-zone {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.tech-search-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: #f8fafc;
-  border: 1.5px solid #cbd5e1;
-  border-radius: 12px;
-  padding: 10px 14px;
-  transition: all 0.2s ease;
-}
-
-.tech-search-bar:focus-within {
-  background: #ffffff;
-  border-color: #0071e3;
-  box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.1);
-}
-
-.search-svg {
-  width: 17px;
-  height: 17px;
-  color: #64748b;
-  flex-shrink: 0;
-}
-
-.tech-search-input {
-  width: 100%;
-  border: none;
-  background: transparent;
-  outline: none;
-  font-size: 0.88rem;
-  color: #0f172a;
-}
-
-.clear-search-btn {
-  font-size: 0.85rem;
-  color: #94a3b8;
-  cursor: pointer;
-  padding: 2px 6px;
-}
-
-.clear-search-btn:hover {
-  color: #ef4444;
-}
-
-.student-cards-scrollable {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-height: 240px;
-  overflow-y: auto;
-  padding-right: 4px;
-}
-
-.student-cards-scrollable::-webkit-scrollbar {
-  width: 5px;
-}
-
-.student-cards-scrollable::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 9999px;
-}
-
-.student-cards-scrollable::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
-}
-
-.student-hud-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 12px 16px;
-  background: #ffffff;
-  border: 1.5px solid #e2e8f0;
-  border-radius: 14px;
-  cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.student-hud-card:hover {
-  background: #f8fafc;
-  border-color: #94a3b8;
-  transform: translateX(3px);
-}
-
-.student-hud-card.selected-active {
-  background: #eff6ff;
-  border-color: #0071e3;
-  box-shadow: 0 4px 16px rgba(0, 113, 227, 0.14);
-  transform: translateX(3px);
-}
-
-.st-card-profile {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  flex: 1;
-}
-
-.st-hud-avatar {
-  width: 36px;
-  height: 36px;
-  border-radius: 11px;
-  background: linear-gradient(135deg, #0071e3 0%, #10b981 100%);
-  color: #ffffff;
-  font-weight: 700;
-  font-size: 0.9rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.student-hud-card.selected-active .st-hud-avatar {
-  background: linear-gradient(135deg, #0071e3 0%, #0056b3 100%);
-  box-shadow: 0 2px 8px rgba(0, 113, 227, 0.35);
-}
-
-.st-hud-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  flex: 1;
-}
-
-.st-hud-name {
-  font-size: 0.92rem;
-  font-weight: 700;
-  color: #0f172a;
-  line-height: 1.35;
-  white-space: normal;
-  word-break: break-word;
-  overflow-wrap: break-word;
-}
-
-.st-hud-email {
-  font-size: 0.78rem;
-  color: #64748b;
-  line-height: 1.35;
-  white-space: normal;
-  word-break: break-word;
-  overflow-wrap: break-word;
-}
-
-.st-hud-action {
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-}
-
-.inactive-radio-circle {
-  width: 20px;
-  height: 20px;
-  border: 2px solid #cbd5e1;
-  border-radius: 50%;
-  display: block;
-}
-
-.check-mark-tech {
-  font-size: 0.74rem;
-  font-weight: 800;
-  background: #0071e3;
-  color: #ffffff;
-  padding: 4px 10px;
-  border-radius: 9999px;
-  box-shadow: 0 2px 8px rgba(0, 113, 227, 0.3);
-}
-
-.empty-search-alert {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 30px;
-  color: #94a3b8;
-  font-size: 0.85rem;
-  text-align: center;
-}
-
-.empty-search-svg {
+.btn-remove-member {
   width: 28px;
   height: 28px;
-  stroke: #cbd5e1;
-}
-
-/* Feedback Box */
-.feedback-toast-box {
-  margin-top: 2px;
-}
-
-.feedback-toast-card {
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #64748b;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 12px 16px;
-  border-radius: 14px;
-  font-size: 0.88rem;
-  font-weight: 600;
-  line-height: 1.4;
-  text-align: center;
-}
-
-.feedback-toast-card.success {
-  background: #ecfdf5;
-  color: #059669;
-  border: 1px solid #a7f3d0;
-  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.15);
-}
-
-.feedback-toast-card.error {
-  background: #fef2f2;
-  color: #dc2626;
-  border: 1px solid #fecaca;
-  box-shadow: 0 2px 8px rgba(239, 68, 68, 0.15);
-}
-
-/* Confirm Button (Tecnológico & Institucional) */
-.btn-confirm-session-tech {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  width: 100%;
-  padding: 15px 24px;
-  border-radius: 16px;
-  background: linear-gradient(135deg, #0071e3 0%, #0056b3 100%);
-  color: #ffffff !important;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  font-size: 1rem;
-  font-weight: 700;
   cursor: pointer;
-  box-shadow: 
-    inset 0 1px 0 rgba(255, 255, 255, 0.25),
-    0 10px 28px -4px rgba(0, 113, 227, 0.42);
-  transition: all 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.btn-confirm-session-tech:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 
-    inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    0 14px 34px -4px rgba(0, 113, 227, 0.52);
+.btn-remove-member svg {
+  width: 14px;
+  height: 14px;
 }
 
-.btn-confirm-session-tech:active:not(:disabled) {
-  transform: translateY(0);
+.btn-remove-member:hover {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #dc2626;
 }
 
-.btn-confirm-session-tech:disabled {
-  background: #94a3b8;
-  color: #ffffff !important;
-  box-shadow: none;
-  cursor: not-allowed;
-  opacity: 0.8;
-}
-
-.btn-confirm-session-tech .btn-confirm-text {
-  color: #ffffff !important;
-  font-size: 0.98rem;
-  font-weight: 700;
-  letter-spacing: -0.2px;
-}
-
-.btn-confirm-session-tech .btn-action-svg {
-  width: 20px;
-  height: 20px;
-  stroke: #ffffff !important;
-  color: #ffffff !important;
+.inline-remove-confirm {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   flex-shrink: 0;
 }
 
-.btn-spinner-tech {
-  width: 20px;
-  height: 20px;
-  border: 2.5px solid rgba(255, 255, 255, 0.3);
-  border-top-color: #ffffff;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+.btn-inline-cancel,
+.btn-inline-confirm {
+  padding: 5px 9px;
+  border-radius: 7px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
 }
 
-/* Zona de Perigo Tecnológica */
-.danger-zone-box {
-  margin-top: 14px;
-  padding: 16px 18px;
-  background: #fff5f5;
-  border: 1.5px dashed #fca5a5;
-  border-radius: 16px;
+.btn-inline-cancel {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #475569;
+}
+
+.btn-inline-confirm {
+  border: none;
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.empty-drawer-box {
+  padding: 18px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  text-align: center;
+  font-size: 0.84rem;
+  color: #64748b;
+}
+
+.ex-members-section {
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.btn-ex-toggle {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 0.77rem;
+  font-weight: 700;
+  cursor: pointer;
 }
 
-.danger-zone-info {
+.ex-members-list {
+  margin-top: 8px;
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  text-align: left;
-  flex: 1;
-  min-width: 200px;
-}
-
-.danger-zone-title {
-  font-size: 0.9rem;
-  font-weight: 800;
-  color: #b91c1c;
-  display: flex;
-  align-items: center;
   gap: 6px;
 }
 
-.danger-zone-desc {
-  font-size: 0.78rem;
-  color: #7f1d1d;
-  line-height: 1.35;
+.ex-member-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
 }
 
-.btn-delete-room-full {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
-  color: white;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 12px;
-  padding: 11px 18px;
-  font-size: 0.85rem;
+.ex-member-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ex-name {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #334155;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ex-date {
+  font-size: 0.7rem;
+  color: #64748b;
+}
+
+.btn-readd-chip {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: #0071e3;
+  font-size: 0.73rem;
   font-weight: 700;
   cursor: pointer;
-  flex-shrink: 0;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: 0 4px 14px rgba(220, 38, 38, 0.25);
 }
 
-.btn-delete-room-full:hover:not(:disabled) {
-  background: #b91c1c;
-  transform: translateY(-2px);
-  box-shadow: 0 6px 18px rgba(220, 38, 38, 0.35);
+.panel-footer-glass {
+  padding: 14px 24px 20px;
+  border-top: 1px solid rgba(226, 232, 240, 0.85);
+  background: rgba(248, 250, 252, 0.85);
 }
 
-.btn-delete-room-full:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+.btn-close-group-danger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 16px;
+  border-radius: 12px;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
 }
 
-.btn-delete-room-full svg {
+.btn-close-group-danger svg {
   width: 16px;
   height: 16px;
 }
 
-/* Modal de Confirmação de Exclusão Elegante (Substitui Alert Feio) */
+.btn-close-group-danger:hover {
+  background: #fee2e2;
+}
+
+/* 6 & 7. MODAIS DE CONFIRMAÇÃO */
 .delete-modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.65);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  z-index: 2200;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 200000 !important;
-  padding: 20px;
+  padding: 18px;
 }
 
-.delete-modal-box {
-  background: #ffffff;
-  border-radius: 22px;
-  max-width: 440px;
+.delete-modal-glass {
   width: 100%;
-  padding: 28px 24px 24px 24px;
-  box-shadow: 
-    0 25px 60px -15px rgba(220, 38, 38, 0.25),
-    0 0 0 1px rgba(239, 68, 68, 0.15);
+  max-width: 440px;
+  border-radius: 22px;
+  padding: 24px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 24px 50px rgba(15, 23, 42, 0.22);
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
   gap: 14px;
-  animation: modalPop 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.delete-icon-wrapper {
-  margin-bottom: 2px;
-}
-
-.delete-icon-circle {
-  width: 60px;
-  height: 60px;
-  border-radius: 50%;
-  background: #fee2e2;
-  border: 2px solid #fca5a5;
+.delete-modal-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: #fef2f2;
+  color: #dc2626;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #dc2626;
-  box-shadow: 0 4px 16px rgba(239, 68, 68, 0.2);
 }
 
-.delete-warn-svg {
-  width: 28px;
-  height: 28px;
+.delete-modal-icon.warning,
+.delete-modal-icon.amber {
+  background: #fffbeb;
+  color: #d97706;
+}
+
+.delete-modal-icon svg {
+  width: 24px;
+  height: 24px;
 }
 
 .delete-modal-title {
   margin: 0;
-  font-size: 1.35rem;
+  font-size: 1.2rem;
   font-weight: 800;
   color: #0f172a;
-  letter-spacing: -0.4px;
 }
 
-.delete-modal-subdesc {
+.delete-modal-desc {
   margin: 0;
   font-size: 0.88rem;
-  color: #64748b;
-  line-height: 1.4;
+  color: #475569;
+  line-height: 1.5;
 }
 
 .delete-modal-room-badge {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: #fef2f2;
-  border: 1.5px solid #fecaca;
-  padding: 8px 16px;
+  padding: 7px 14px;
   border-radius: 12px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #0f172a;
   max-width: 100%;
 }
 
-.room-badge-icon {
-  font-size: 1.1rem;
-  flex-shrink: 0;
-}
-
 .room-name-text {
-  font-size: 0.95rem;
-  font-weight: 700;
-  color: #b91c1c;
-  word-break: break-word;
-  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .delete-modal-points {
+  width: 100%;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 14px;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
-  border-radius: 14px;
-  padding: 14px 16px;
-  text-align: left;
-  width: 100%;
 }
 
 .delete-point-row {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: 8px;
   font-size: 0.82rem;
-  color: #475569;
+  color: #334155;
   line-height: 1.4;
-}
-
-.bullet-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #94a3b8;
-  flex-shrink: 0;
-  margin-top: 6px;
-}
-
-.bullet-dot.red {
-  background: #ef4444;
 }
 
 .delete-point-row.alert {
@@ -3370,187 +3789,278 @@ const confirmarExclusaoGrupo = async () => {
   font-weight: 600;
 }
 
+.bullet-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #64748b;
+  margin-top: 5px;
+  flex-shrink: 0;
+}
+
+.bullet-dot.red {
+  background: #dc2626;
+}
+
+.bullet-dot.emerald {
+  background: #10b981;
+}
+
 .delete-error-note {
   margin: 0;
-  font-size: 0.84rem;
-  color: #dc2626;
+  font-size: 0.82rem;
+  color: #b91c1c;
   font-weight: 600;
 }
 
 .delete-modal-actions {
-  display: flex;
-  gap: 10px;
   width: 100%;
-  margin-top: 4px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
-.delete-modal-actions.single-action {
+.btn-cancel-delete,
+.btn-confirm-delete,
+.btn-confirm-archive {
+  flex: 1;
+  min-width: 120px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
+  gap: 6px;
 }
 
 .btn-cancel-delete {
-  flex: 1;
-  padding: 12px 18px;
-  border-radius: 12px;
-  background: #f1f5f9;
   border: 1px solid #cbd5e1;
-  color: #475569;
-  font-weight: 700;
-  font-size: 0.92rem;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.btn-cancel-delete:hover:not(:disabled) {
-  background: #e2e8f0;
-  color: #0f172a;
+  background: #ffffff;
+  color: #334155;
 }
 
 .btn-confirm-delete {
-  flex: 1.3;
-  padding: 12px 18px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: none;
+  background: #dc2626;
   color: #ffffff;
-  font-weight: 700;
-  font-size: 0.92rem;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  box-shadow: 0 4px 14px rgba(220, 38, 38, 0.35);
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.btn-confirm-delete:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 18px rgba(220, 38, 38, 0.45);
-}
-
-.btn-confirm-delete:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.trash-action-svg {
-  width: 16px;
-  height: 16px;
+.btn-confirm-archive {
+  border: none;
+  background: #d97706;
+  color: #ffffff;
 }
 
 .btn-spinner-delete {
-  width: 16px;
-  height: 16px;
-  border: 2px solid rgba(255, 255, 255, 0.3);
-  border-top-color: #ffffff;
+  width: 15px;
+  height: 15px;
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+  animation: spinSmooth 0.8s linear infinite;
 }
 
-/* Transitions */
-.glass-slide-enter-active, .glass-slide-leave-active { transition: opacity 0.3s ease; }
-.glass-slide-enter-active :deep(.side-panel-glass), .glass-slide-leave-active :deep(.side-panel-glass) { transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1); }
-.glass-slide-enter-from { opacity: 0; }
-.glass-slide-leave-to { opacity: 0; }
-.glass-slide-enter-from :deep(.side-panel-glass) { transform: translateX(100%); }
-.glass-slide-leave-to :deep(.side-panel-glass) { transform: translateX(100%); }
+/* 8. TOAST FLUTUANTE */
+.glass-toast {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 2500;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.92);
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 600;
+  box-shadow: 0 14px 30px rgba(15, 23, 42, 0.25);
+  backdrop-filter: blur(12px);
+}
 
-.glass-modal-enter-active, .glass-modal-leave-active { transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
-.glass-modal-enter-from, .glass-modal-leave-to { opacity: 0; transform: scale(0.96) translateY(12px); }
+.glass-toast.toast-error {
+  background: rgba(153, 27, 27, 0.94);
+}
+
+/* Transições */
+.workspace-tab-enter-active,
+.workspace-tab-leave-active {
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.workspace-tab-enter-from,
+.workspace-tab-leave-to {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+.glass-slide-enter-active,
+.glass-slide-leave-active {
+  transition: opacity 0.25s ease;
+}
+
+.glass-slide-enter-active .side-panel-glass,
+.glass-slide-leave-active .side-panel-glass {
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.glass-slide-enter-from,
+.glass-slide-leave-to {
+  opacity: 0;
+}
+
+.glass-slide-enter-from .side-panel-glass,
+.glass-slide-leave-to .side-panel-glass {
+  transform: translateX(100%);
+}
+
+.glass-fade-enter-active,
+.glass-fade-leave-active,
+.toast-slide-enter-active,
+.toast-slide-leave-active,
+.live-banner-enter-active,
+.live-banner-leave-active,
+.expand-enter-active,
+.expand-leave-active {
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.glass-fade-enter-from,
+.glass-fade-leave-to,
+.toast-slide-enter-from,
+.toast-slide-leave-to,
+.live-banner-enter-from,
+.live-banner-leave-to,
+.expand-enter-from,
+.expand-leave-to {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+/* Responsividade */
+@media (max-width: 1024px) {
+  .kpi-bento-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .compact-cards-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .bento-header {
+    padding: 16px 18px;
+  }
+
+  .fac-welcome-title {
+    font-size: 1.3rem;
+  }
+
+  .workspace-glass-panel {
+    padding: 16px;
+  }
+
+  .workspace-search-box {
+    max-width: 100%;
+    flex-basis: 100%;
+  }
+
+  .segmented-tabs {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .compact-room-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .row-right-col {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
 
 @media (max-width: 640px) {
-  .profile-hero-glass {
-    padding: 18px 16px;
-    border-radius: 18px;
-    gap: 16px;
+  .compact-cards-grid {
+    grid-template-columns: 1fr;
   }
-  .profile-header-content {
+
+  .bento-header-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .btn-refresh-glass,
+  .btn-secondary-glass,
+  .btn-outline-glass,
+  .btn-primary-gradient {
+    justify-content: center;
+    padding: 9px 10px;
+    font-size: 0.8rem;
+  }
+
+  .glass-toast {
+    left: 14px;
+    right: 14px;
+    bottom: 14px;
+  }
+}
+
+@media (max-width: 480px) {
+  .bento-header-left {
     flex-direction: column;
     align-items: flex-start;
     gap: 12px;
   }
-  .user-avatar-glass {
-    width: 54px;
-    height: 54px;
-    min-width: 54px;
-    min-height: 54px;
-    border-radius: 15px;
-    font-size: 1.1rem;
+
+  .fac-avatar-glass {
+    width: 48px;
+    height: 48px;
+    font-size: 1rem;
   }
-  .welcome-title {
-    font-size: 1.35rem;
+
+  .kpi-bento-card {
+    padding: 14px;
   }
-  .quick-actions-bar {
+
+  .kpi-number {
+    font-size: 1.5rem;
+  }
+
+  .panel-header-glass,
+  .panel-body-glass,
+  .panel-footer-glass {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+
+@media (max-width: 380px) {
+  .kpi-bento-grid {
     grid-template-columns: 1fr;
-    gap: 10px;
   }
-  .stats-row {
-    gap: 8px;
-    margin-bottom: 22px;
-  }
-  .stat-pill {
-    flex: 1 1 calc(50% - 8px);
-    justify-content: center;
-    padding: 8px 12px;
-  }
-  .section-header {
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-  .side-panel-glass {
-    width: 100vw;
-    max-width: 100vw;
-  }
-  .panel-header-glass {
-    padding: 16px 18px;
-  }
-  .danger-zone-box {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .btn-delete-room-full {
-    justify-content: center;
-  }
-  .modal-overlay,
-  .delete-modal-overlay {
-    padding: 12px;
-  }
-  .modal-glass-container,
-  .delete-modal-box {
-    border-radius: 20px;
-  }
-  .delete-modal-actions {
-    flex-direction: column-reverse;
+
+  .bento-header-actions {
+    grid-template-columns: 1fr;
   }
 }
-</style>
 
-<style>
-/* Global safety rules for teleported VR dropdown elements */
-.custom-oculos-trigger .vr-headset-svg {
-  width: 20px !important;
-  height: 20px !important;
-  min-width: 20px !important;
-  max-width: 20px !important;
-  flex-shrink: 0 !important;
-  display: block !important;
-}
-
-.custom-oculos-trigger .trigger-chevron svg {
-  width: 18px !important;
-  height: 18px !important;
-  min-width: 18px !important;
-  max-width: 18px !important;
-  flex-shrink: 0 !important;
-  display: block !important;
-}
-
-.custom-oculos-trigger .headset-icon-box {
-  width: 38px !important;
-  height: 38px !important;
-  min-width: 38px !important;
-  max-width: 38px !important;
-  flex-shrink: 0 !important;
+@media (prefers-reduced-motion: reduce) {
+  .fac-home,
+  .kpi-bento-card,
+  .sonar-beacon,
+  .live-dot,
+  .shimmer::after,
+  .btn-refresh-glass.is-spinning .icon-svg {
+    animation: none !important;
+  }
 }
 </style>

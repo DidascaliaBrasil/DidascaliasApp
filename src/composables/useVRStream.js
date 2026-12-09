@@ -196,6 +196,8 @@ export function useVRStream(roomIdSource, videoRef, serverUrl = 'wss://cyclops-d
       conectar()
     } else {
       cleanup()
+      statusTitle.value = 'Vídeo não encontrado'
+      statusMessage.value = 'Nenhuma transmissão detectada no momento'
     }
   })
 

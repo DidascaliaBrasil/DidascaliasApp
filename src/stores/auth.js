@@ -2,15 +2,40 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { auth, database } from '../firebase'
 import { ref as dbRef, get, query, orderByChild, equalTo } from 'firebase/database'
+import { verificarPermissaoAdminServidor } from '../services/adminInstituicaoService'
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref(null)
   const profile = ref(null)
   const isLoading = ref(false)
+  const isSuperAdmin = ref(false)
+  const adminCheckedUid = ref('')
 
   const clearProfile = () => {
     user.value = null
     profile.value = null
+    isSuperAdmin.value = false
+    adminCheckedUid.value = ''
+  }
+
+  const verifySuperAdmin = async (authUser, { force = false } = {}) => {
+    if (!authUser?.uid) {
+      isSuperAdmin.value = false
+      adminCheckedUid.value = ''
+      return false
+    }
+
+    if (!force && adminCheckedUid.value === authUser.uid) {
+      return isSuperAdmin.value
+    }
+
+    const permitido = await verificarPermissaoAdminServidor(authUser)
+    isSuperAdmin.value = permitido
+    adminCheckedUid.value = authUser.uid
+    if (profile.value && profile.value.uid === authUser.uid) {
+      profile.value.isSuperAdmin = permitido
+    }
+    return permitido
   }
 
   const fetchProfile = async (authUser) => {
@@ -35,6 +60,8 @@ export const useAuthStore = defineStore('auth', () => {
       let dataEncontrada = null
       let idUsado = null
       let tipoConta = null
+
+      const adminPromise = verifySuperAdmin(authUser)
 
       // 1. Busca direta pelas chaves exatas (O(1) sem carregar listas inteiras)
       const paths = [
@@ -98,19 +125,35 @@ export const useAuthStore = defineStore('auth', () => {
         }
       }
 
+      const adminOk = await adminPromise
+
       if (dataEncontrada) {
         profile.value = {
           email: authUser.email,
           uid: authUser.uid,
           ...dataEncontrada,
           id: idUsado,
-          tipo: tipoConta
+          tipo: tipoConta,
+          isSuperAdmin: adminOk,
+          isAdminOnly: false
+        }
+      } else if (adminOk) {
+        profile.value = {
+          email: authUser.email,
+          uid: authUser.uid,
+          id: authUser.uid,
+          nome: authUser.displayName || authUser.email?.split('@')[0] || 'Administrador',
+          tipo: 'admin',
+          isSuperAdmin: true,
+          isAdminOnly: true
         }
       } else {
         profile.value = {
           email: authUser.email,
           uid: authUser.uid,
-          tipo: 'indefinido'
+          tipo: 'indefinido',
+          isSuperAdmin: false,
+          isAdminOnly: false
         }
       }
 
@@ -136,6 +179,8 @@ export const useAuthStore = defineStore('auth', () => {
     user,
     profile,
     isLoading,
+    isSuperAdmin,
+    verifySuperAdmin,
     fetchProfile,
     getUserProfile,
     clearProfile

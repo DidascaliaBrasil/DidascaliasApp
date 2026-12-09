@@ -37,7 +37,11 @@
 
         <div v-else>
           <transition-group name="list-anim" tag="div" class="cards-stack" v-if="devices.length > 0">
-            <div v-for="device in devices" :key="device.id" class="device-card-glass">
+            <div
+              v-for="device in devices"
+              :key="device.id"
+              :class="['device-card-glass', { 'is-in-active-room': Boolean(salasAtivasPorOculos[device.id]) }]"
+            >
               
               <div class="card-head">
                 <div class="device-icon-wrapper">
@@ -68,15 +72,28 @@
                   <!-- Modo Visualização de Nome -->
                   <div v-else class="view-title-row">
                     <h3 class="device-name-text notranslate" translate="no">{{ device.modelo || 'Óculos VR Cadastrado' }}</h3>
-                    <button class="btn-rename-pill" @click="startRename(device)" title="Renomear dispositivo">
+                    <button
+                      :class="['btn-rename-pill', { 'is-locked-action': Boolean(salasAtivasPorOculos[device.id]) }]"
+                      @click="startRename(device)"
+                      :title="salasAtivasPorOculos[device.id] ? 'Bloqueado enquanto em uso na sala ativa' : 'Renomear dispositivo'"
+                    >
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="icon-pencil">
                         <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
                         <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
                       </svg>
-                      <span>Editar</span>
+                      <span>{{ salasAtivasPorOculos[device.id] ? '🔒 Bloqueado' : 'Editar' }}</span>
                     </button>
                   </div>
                 </div>
+              </div>
+
+              <div v-if="salasAtivasPorOculos[device.id]" class="active-room-lock-badge">
+                <span class="active-lock-dot"></span>
+                <span>
+                  Em uso na sala
+                  <strong class="notranslate" translate="no">"{{ salasAtivasPorOculos[device.id].roomName }}"</strong>
+                  · Protegido
+                </span>
               </div>
 
               <div class="card-meta-glass">
@@ -91,12 +108,15 @@
               </div>
 
               <div class="card-footer-delete">
-                <button class="btn-delete-glass" @click="deleteDevice(device.id)">
+                <button
+                  :class="['btn-delete-glass', { 'is-locked-action': Boolean(salasAtivasPorOculos[device.id]) }]"
+                  @click="deleteDevice(device)"
+                >
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="icon-trash">
                     <polyline points="3 6 5 6 21 6"></polyline>
                     <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
                   </svg>
-                  Desvincular da Instituição
+                  {{ salasAtivasPorOculos[device.id] ? '🔒 Desvincular bloqueado (Sala Ativa)' : 'Desvincular da Instituição' }}
                 </button>
               </div>
               
@@ -111,12 +131,57 @@
         </div>
       </div>
     </div>
+
+    <!-- Modal de Confirmação Elegante para Desvincular Óculos -->
+    <Teleport to="body">
+      <Transition name="glass-confirm">
+        <div v-if="deviceParaExcluir" class="unlink-modal-overlay" @click.self="!excluindoDevice && (deviceParaExcluir = null)">
+          <div class="unlink-modal-card" @click.stop>
+            <div class="unlink-icon-circle" aria-hidden="true">🥽</div>
+            <h3 class="unlink-title">Desvincular Óculos VR?</h3>
+            <p class="unlink-desc">
+              O dispositivo <strong class="notranslate" translate="no">{{ deviceParaExcluir.modelo || deviceParaExcluir.id }}</strong> será removido desta instituição e precisará ser sincronizado novamente para uso futuro.
+            </p>
+            <div class="unlink-actions-row">
+              <button
+                type="button"
+                class="btn-unlink-cancel"
+                :disabled="excluindoDevice"
+                @click="deviceParaExcluir = null"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                class="btn-unlink-confirm"
+                :disabled="excluindoDevice"
+                @click="confirmarDesvincularDevice"
+              >
+                {{ excluindoDevice ? 'Removendo...' : 'Sim, Desvincular' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+
+    <HardwareBloqueadoPopup
+      :visible="hardwareBloqueadoPopup.visible"
+      :titulo="hardwareBloqueadoPopup.titulo"
+      :mensagem="hardwareBloqueadoPopup.mensagem"
+      :nome-oculos="hardwareBloqueadoPopup.nomeOculos"
+      :nome-sala="hardwareBloqueadoPopup.nomeSala"
+      :dica="hardwareBloqueadoPopup.dica"
+      @fechar="hardwareBloqueadoPopup.visible = false"
+    />
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted, onUnmounted, nextTick } from 'vue'
-import { getDatabase, ref as dbRef, onValue, update, remove } from 'firebase/database'
+import { getDatabase, ref as dbRef, onValue, update, remove, query, orderByChild, equalTo, get } from 'firebase/database'
+import { isSalaAtiva } from '../../utils/salaUtils'
+import HardwareBloqueadoPopup from '../generic/HardwareBloqueadoPopup.vue'
 
 const props = defineProps({
   instituicaoId: {
@@ -132,14 +197,71 @@ const loading = ref(true)
 const editingId = ref(null)
 const editName = ref('')
 const editInput = ref(null)
+const salasAtivasPorOculos = ref({})
+const deviceParaExcluir = ref(null)
+const excluindoDevice = ref(false)
+
+const hardwareBloqueadoPopup = ref({
+  visible: false,
+  titulo: 'Hardware VR em Uso',
+  mensagem: 'Não é possível alterar ou remover o hardware (Óculos VR) enquanto ele estiver em uso em uma sala ativa.',
+  nomeOculos: '',
+  nomeSala: '',
+  dica: 'Encerre a sessão ativa na sala VR primeiro para renomear ou desvincular este dispositivo.'
+})
 
 const db = getDatabase()
 let unsubscribe = null
+let unsubscribeSalasAtivas = null
 
 const formatarData = (dataIso) => {
   if (!dataIso) return ''
   const data = new Date(dataIso)
   return data.toLocaleDateString('pt-BR') + ' às ' + data.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+}
+
+const getNomeDispositivo = (deviceOrId) => {
+  if (deviceOrId && typeof deviceOrId === 'object') {
+    return `${deviceOrId.modelo || 'Óculos VR'} (${deviceOrId.id})`
+  }
+  const found = devices.value.find((d) => d.id === deviceOrId)
+  return found ? `${found.modelo || 'Óculos VR'} (${found.id})` : String(deviceOrId || '')
+}
+
+const abrirPopupBloqueio = (deviceOrId, salaAtiva, operacao = 'alterar') => {
+  hardwareBloqueadoPopup.value = {
+    visible: true,
+    titulo: operacao === 'remover' ? 'Remoção Bloqueada (Sala Ativa)' : 'Alteração Bloqueada (Sala Ativa)',
+    mensagem:
+      operacao === 'remover'
+        ? 'Não é possível remover ou desvincular o hardware (Óculos VR) enquanto ele estiver em uso em uma sala ativa.'
+        : 'Não é possível alterar os dados do hardware (Óculos VR) enquanto ele estiver em uso em uma sala ativa.',
+    nomeOculos: getNomeDispositivo(deviceOrId),
+    nomeSala: salaAtiva?.roomName || 'Sala VR Ativa',
+    dica: 'Encerre a sessão ativa na sala VR primeiro para renomear ou desvincular este óculos com segurança.'
+  }
+}
+
+const buscarSalaAtivaDoOculos = async (deviceId) => {
+  if (!deviceId) return null
+  if (salasAtivasPorOculos.value[deviceId]) {
+    return salasAtivasPorOculos.value[deviceId]
+  }
+  try {
+    const qSalas = query(dbRef(db, 'classroom_configs'), orderByChild('activeHeadsetId'), equalTo(deviceId))
+    const snap = await get(qSalas)
+    if (snap.exists()) {
+      const raw = snap.val()
+      for (const sId of Object.keys(raw)) {
+        if (isSalaAtiva(raw[sId])) {
+          return { id: sId, roomName: raw[sId]?.roomName || 'Sala VR Ativa' }
+        }
+      }
+    }
+  } catch (err) {
+    console.error('Erro ao verificar status ativo do óculos:', err)
+  }
+  return null
 }
 
 onMounted(() => {
@@ -159,15 +281,46 @@ onMounted(() => {
     devices.value = tempDevices
     loading.value = false
   })
+
+  const qSalasInst = query(dbRef(db, 'classroom_configs'), orderByChild('instituicaoId'), equalTo(props.instituicaoId))
+  unsubscribeSalasAtivas = onValue(qSalasInst, (snapshot) => {
+    const mapa = {}
+    if (snapshot.exists()) {
+      const raw = snapshot.val()
+      for (const sId of Object.keys(raw)) {
+        const s = raw[sId]
+        if (s?.activeHeadsetId && isSalaAtiva(s)) {
+          mapa[s.activeHeadsetId] = {
+            id: sId,
+            roomName: s.roomName || 'Sala VR Ativa'
+          }
+        }
+      }
+    }
+    salasAtivasPorOculos.value = mapa
+    if (editingId.value && mapa[editingId.value]) {
+      abrirPopupBloqueio(editingId.value, mapa[editingId.value], 'alterar')
+      editingId.value = null
+      editName.value = ''
+    }
+  })
 })
 
 onUnmounted(() => {
   if (unsubscribe) {
     unsubscribe()
   }
+  if (unsubscribeSalasAtivas) {
+    unsubscribeSalasAtivas()
+  }
 })
 
 const startRename = (device) => {
+  const salaAtiva = salasAtivasPorOculos.value[device.id]
+  if (salaAtiva) {
+    abrirPopupBloqueio(device, salaAtiva, 'alterar')
+    return
+  }
   editingId.value = device.id
   editName.value = device.modelo || ''
   nextTick(() => {
@@ -184,6 +337,12 @@ const cancelRename = () => {
 
 const saveRename = async (deviceId) => {
   if (!editName.value.trim()) return
+  const salaAtiva = await buscarSalaAtivaDoOculos(deviceId)
+  if (salaAtiva) {
+    cancelRename()
+    abrirPopupBloqueio(deviceId, salaAtiva, 'alterar')
+    return
+  }
   try {
     const deviceRef = dbRef(db, `instituicoes/${props.instituicaoId}/oculos/${deviceId}`)
     await update(deviceRef, {
@@ -195,14 +354,33 @@ const saveRename = async (deviceId) => {
   }
 }
 
-const deleteDevice = async (deviceId) => {
-  if (confirm("Deseja realmente descadastrar este óculos VR da instituição?")) {
-    try {
-      const deviceRef = dbRef(db, `instituicoes/${props.instituicaoId}/oculos/${deviceId}`)
-      await remove(deviceRef)
-    } catch (error) {
-      console.error("Erro ao deletar dispositivo:", error)
+const deleteDevice = async (device) => {
+  const salaAtiva = await buscarSalaAtivaDoOculos(device.id)
+  if (salaAtiva) {
+    abrirPopupBloqueio(device, salaAtiva, 'remover')
+    return
+  }
+  deviceParaExcluir.value = device
+}
+
+const confirmarDesvincularDevice = async () => {
+  if (!deviceParaExcluir.value || excluindoDevice.value) return
+  const target = deviceParaExcluir.value
+  excluindoDevice.value = true
+  try {
+    const salaAtiva = await buscarSalaAtivaDoOculos(target.id)
+    if (salaAtiva) {
+      deviceParaExcluir.value = null
+      abrirPopupBloqueio(target, salaAtiva, 'remover')
+      return
     }
+    const deviceRef = dbRef(db, `instituicoes/${props.instituicaoId}/oculos/${target.id}`)
+    await remove(deviceRef)
+    deviceParaExcluir.value = null
+  } catch (error) {
+    console.error("Erro ao deletar dispositivo:", error)
+  } finally {
+    excluindoDevice.value = false
   }
 }
 </script>
@@ -566,6 +744,147 @@ const deleteDevice = async (deviceId) => {
   transform: translateX(100%);
 }
 
+.device-card-glass.is-in-active-room {
+  border-color: #fcd34d;
+  background: linear-gradient(180deg, #ffffff 0%, #fffbeb 100%);
+}
+
+.active-room-lock-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  background: #fef3c7;
+  border: 1px solid #fde68a;
+  color: #92400e;
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.active-lock-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #16a34a;
+  box-shadow: 0 0 6px #16a34a;
+  flex-shrink: 0;
+}
+
+.btn-rename-pill.is-locked-action,
+.btn-delete-glass.is-locked-action {
+  background: #fffbeb;
+  border-color: #fcd34d;
+  color: #b45309;
+}
+
+.btn-rename-pill.is-locked-action:hover,
+.btn-delete-glass.is-locked-action:hover {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
+/* Modal Confirmação Desvincular */
+.unlink-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200000;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.unlink-modal-card {
+  width: min(410px, 100%);
+  background: #ffffff;
+  border-radius: 22px;
+  padding: 24px 22px 20px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 24px 54px rgba(15, 23, 42, 0.24);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+}
+
+.unlink-icon-circle {
+  width: 54px;
+  height: 54px;
+  border-radius: 16px;
+  background: #fee2e2;
+  border: 1.5px solid #fca5a5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.6rem;
+}
+
+.unlink-title {
+  margin: 0;
+  font-size: 1.18rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.unlink-desc {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #475569;
+  line-height: 1.45;
+}
+
+.unlink-actions-row {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  margin-top: 6px;
+}
+
+.btn-unlink-cancel,
+.btn-unlink-confirm {
+  flex: 1;
+  padding: 10px 14px;
+  border-radius: 11px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-unlink-cancel {
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+}
+
+.btn-unlink-confirm {
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+  border: none;
+  color: #ffffff;
+}
+
+.btn-unlink-cancel:disabled,
+.btn-unlink-confirm:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.glass-confirm-enter-active,
+.glass-confirm-leave-active {
+  transition: opacity 0.2s ease;
+}
+
+.glass-confirm-enter-from,
+.glass-confirm-leave-to {
+  opacity: 0;
+}
+
 @media (max-width: 640px) {
   .panel-content-glass {
     width: 100vw;
@@ -596,6 +915,9 @@ const deleteDevice = async (deviceId) => {
   }
   .code-chip {
     max-width: 140px;
+  }
+  .unlink-actions-row {
+    flex-direction: column-reverse;
   }
 }
 </style>
