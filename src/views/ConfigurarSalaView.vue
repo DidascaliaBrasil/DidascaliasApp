@@ -486,6 +486,37 @@
               </button>
             </div>
 
+            <!-- PARTE CENTRAL: HISTÓRICO DE FALAS (TTS) DO ALUNO NA SESSÃO ATUAL -->
+            <div class="student-tts-history-panel">
+              <div class="tts-history-header">
+                <div class="tts-history-title-wrap">
+                  <span class="tts-history-icon">💬</span>
+                  <span class="tts-history-title">Histórico de Falas</span>
+                </div>
+                <span class="tts-history-count">{{ historicoTTSAlunoAtual.length }}</span>
+              </div>
+
+              <div ref="ttsHistoryListRef" class="tts-history-messages">
+                <div v-if="historicoTTSAlunoAtual.length === 0" class="tts-history-empty">
+                  <span class="tts-history-empty-icon">💬</span>
+                  <span v-if="!alunoAlvoSelecionado">Selecione um estudante para ver o histórico de falas.</span>
+                  <span v-else-if="!isSalaAtiva(sala)">Inicie a sala para registrar as falas de {{ alunoAlvoSelecionado }}.</span>
+                  <span v-else>Nenhuma fala enviada para {{ alunoAlvoSelecionado }} nesta sessão.</span>
+                </div>
+
+                <div
+                  v-for="msg in historicoTTSAlunoAtual"
+                  :key="msg.key"
+                  class="tts-chat-bubble"
+                >
+                  <p class="tts-chat-text notranslate" translate="no">{{ msg.mensagem }}</p>
+                  <div class="tts-chat-meta">
+                    <span class="tts-chat-time">🕒 {{ formatHoraComando(msg.timestamp) }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             <!-- PARTE INFERIOR: FALA DO ESTUDANTE (TEXT-TO-SPEECH) -->
             <div class="student-tts-panel">
               <div class="tts-header-row">
@@ -747,7 +778,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { database } from '../firebase'
 import { ref as dbRef, get, update, remove, query, orderByChild, equalTo, push, onValue, limitToLast } from 'firebase/database'
@@ -807,6 +838,10 @@ const categoriaAcaoAtiva = ref('todos')
 const alunoAlvoSelecionado = ref('')
 const textoTTS = ref('')
 const enviandoTTS = ref(false)
+const ttsHistoryListRef = ref(null)
+const sessaoTTSCutoff = ref(0)
+let ultimoEstadoSalaAtiva = null
+let ultimaAssinaturaAlunos = ''
 const enviandoReset = ref('') // 'all' | 'single' | ''
 const cooldownDisparo = ref(false)
 const feedbackComando = ref(null)
@@ -1062,6 +1097,138 @@ const formatHoraComando = (timestamp) => {
   return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 }
 
+// ==========================================
+// HISTÓRICO DE FALAS TTS POR ALUNO (ISOLADO POR SESSÃO)
+// ==========================================
+const getStorageKeySessaoTTS = (id) => `didascalias_tts_session_${id}`
+
+const gerarAssinaturaAlunos = (rawAlunos) => {
+  const lista = parseAlunosVR(rawAlunos)
+  if (!lista.length) return ''
+  return lista.map(a => `${a.key}|${a.nome}|${a.condicao}`).join(';')
+}
+
+const contarResultadosSala = (rawResultados) => {
+  return rawResultados && typeof rawResultados === 'object' ? Object.keys(rawResultados).length : 0
+}
+
+const obterUltimoMarcoSessao = (comandoFacilitador) => {
+  if (!comandoFacilitador || typeof comandoFacilitador !== 'object') return 0
+  let maxTimestamp = 0
+  for (const cmd of Object.values(comandoFacilitador)) {
+    if (!cmd || typeof cmd !== 'object') continue
+    if (cmd.tipo_conflito === 'StartRoom' || cmd.tipo_conflito === 'EndRoom') {
+      const ts = Number(cmd.timestamp) || 0
+      if (ts > maxTimestamp) maxTimestamp = ts
+    }
+  }
+  return maxTimestamp
+}
+
+const salvarEstadoSessaoTTS = (sId, cutoff, alunosSig, resultadosCount) => {
+  if (!sId) return
+  try {
+    localStorage.setItem(
+      getStorageKeySessaoTTS(sId),
+      JSON.stringify({
+        cutoff: Number(cutoff) || 0,
+        alunosSig: alunosSig || '',
+        resultadosCount: typeof resultadosCount === 'number' ? resultadosCount : 0
+      })
+    )
+  } catch {
+    // Ignora falhas de acesso ao localStorage
+  }
+}
+
+const registrarNovoCorteSessaoTTS = (timestamp = Date.now()) => {
+  const novoCutoff = Math.max(sessaoTTSCutoff.value || 0, Number(timestamp) || Date.now())
+  sessaoTTSCutoff.value = novoCutoff
+  salvarEstadoSessaoTTS(
+    salaId.value,
+    novoCutoff,
+    gerarAssinaturaAlunos(sala.value?.Alunos),
+    contarResultadosSala(sala.value?.Resultados)
+  )
+}
+
+const inicializarSessaoTTS = (sId, data) => {
+  const alunosSig = gerarAssinaturaAlunos(data?.Alunos)
+  const resultadosCount = contarResultadosSala(data?.Resultados)
+  const ativa = isSalaAtiva(data)
+
+  ultimoEstadoSalaAtiva = ativa
+  ultimaAssinaturaAlunos = alunosSig
+
+  let saved = null
+  try {
+    const raw = localStorage.getItem(getStorageKeySessaoTTS(sId))
+    if (raw) saved = JSON.parse(raw)
+  } catch {
+    saved = null
+  }
+
+  if (!ativa) {
+    sessaoTTSCutoff.value = Date.now()
+    salvarEstadoSessaoTTS(sId, sessaoTTSCutoff.value, alunosSig, resultadosCount)
+    return
+  }
+
+  const ultimoMarco = obterUltimoMarcoSessao(data?.comando_facilitador)
+  const reiniciouForaDaAba = Boolean(
+    (saved?.alunosSig && alunosSig && saved.alunosSig !== alunosSig) ||
+    (typeof saved?.resultadosCount === 'number' && resultadosCount !== saved.resultadosCount)
+  )
+
+  if (reiniciouForaDaAba) {
+    sessaoTTSCutoff.value = Math.max(Date.now(), ultimoMarco)
+  } else {
+    sessaoTTSCutoff.value = Math.max(Number(saved?.cutoff) || 0, ultimoMarco)
+  }
+
+  salvarEstadoSessaoTTS(sId, sessaoTTSCutoff.value, alunosSig, resultadosCount)
+}
+
+const effectiveTTSCutoff = computed(() => {
+  return Math.max(
+    sessaoTTSCutoff.value || 0,
+    obterUltimoMarcoSessao(sala.value?.comando_facilitador)
+  )
+})
+
+const historicoTTSAlunoAtual = computed(() => {
+  if (!sala.value || !alunoAlvoSelecionado.value || !isSalaAtiva(sala.value)) return []
+  const cf = sala.value.comando_facilitador
+  if (!cf || typeof cf !== 'object') return []
+
+  const alvo = alunoAlvoSelecionado.value.trim()
+  const cutoff = effectiveTTSCutoff.value
+
+  return Object.entries(cf)
+    .map(([key, data]) => ({
+      key,
+      ...data
+    }))
+    .filter((cmd) => {
+      if (cmd.tipo_conflito !== 'TextToSpeech') return false
+      if (typeof cmd.mensagem !== 'string' || !cmd.mensagem.trim()) return false
+      if (String(cmd.aluno_alvo || '').trim() !== alvo) return false
+      return (Number(cmd.timestamp) || 0) > cutoff
+    })
+    .sort((a, b) => (Number(a.timestamp) || 0) - (Number(b.timestamp) || 0))
+})
+
+const scrollHistoricoTTSParaFinal = async () => {
+  await nextTick()
+  if (ttsHistoryListRef.value) {
+    ttsHistoryListRef.value.scrollTop = ttsHistoryListRef.value.scrollHeight
+  }
+}
+
+watch([() => historicoTTSAlunoAtual.value.length, alunoAlvoSelecionado], () => {
+  scrollHistoricoTTSParaFinal()
+})
+
 // DISPARO IMEDIATO AO CLICAR EM UM CENÁRIO (Sem confirmação intermediária)
 const dispararCenarioImediato = async (acao) => {
   if (acaoEmDisparo.value || cooldownDisparo.value) return
@@ -1179,7 +1346,7 @@ const enviarTTS = async () => {
   feedbackComando.value = null
 
   try {
-    const timestampAtual = Date.now()
+    const timestampAtual = Math.max(Date.now(), effectiveTTSCutoff.value + 1)
     const payload = {
       tipo_conflito: 'TextToSpeech',
       aluno_alvo: alunoAlvoSelecionado.value,
@@ -1377,6 +1544,7 @@ const iniciarSalaVR = async () => {
 
     const comandosRef = dbRef(database, `classroom_configs/${sala.value.id}/comando_facilitador`)
     await push(comandosRef, payload)
+    registrarNovoCorteSessaoTTS(timestampAtual)
 
     const situacaoRef = dbRef(database, `classroom_configs/${sala.value.id}/situacao_atual`)
     await update(situacaoRef, { ativo: 'sim' })
@@ -1441,6 +1609,7 @@ const encerrarSalaVR = async () => {
 
     const comandosRef = dbRef(database, `classroom_configs/${sala.value.id}/comando_facilitador`)
     await push(comandosRef, payload)
+    registrarNovoCorteSessaoTTS(timestampAtual)
 
     const situacaoRef = dbRef(database, `classroom_configs/${sala.value.id}/situacao_atual`)
     await update(situacaoRef, { ativo: 'nao' })
@@ -1774,6 +1943,7 @@ const carregarDadosSala = async () => {
       selectedActiveOculos.value = data.activeHeadsetId || null
       selectedActiveParticipant.value = data.activeParticipantId || null
 
+      inicializarSessaoTTS(sId, data)
       iniciarListenersOtimizados()
 
       let instituicaoId = null
@@ -1861,6 +2031,11 @@ const iniciarListenersOtimizados = () => {
   unsubSituacao = onValue(situacaoRef, (snap) => {
     if (sala.value) {
       sala.value.situacao_atual = snap.val() || { ativo: "nao" }
+      const novoAtivo = isSalaAtiva(sala.value)
+      if (ultimoEstadoSalaAtiva !== null && novoAtivo !== ultimoEstadoSalaAtiva) {
+        registrarNovoCorteSessaoTTS(Date.now())
+      }
+      ultimoEstadoSalaAtiva = novoAtivo
     }
   })
 
@@ -1869,18 +2044,23 @@ const iniciarListenersOtimizados = () => {
   unsubAlunos = onValue(alunosRef, (snap) => {
     if (sala.value) {
       sala.value.Alunos = snap.val() || null
-      if (!alunoAlvoSelecionado.value && alunosVR.value.length > 0) {
-        alunoAlvoSelecionado.value = alunosVR.value[0].nome
-      } else if (alunosVR.value.length === 0) {
+      const novaAssinatura = gerarAssinaturaAlunos(sala.value.Alunos)
+      if (novaAssinatura !== ultimaAssinaturaAlunos) {
+        ultimaAssinaturaAlunos = novaAssinatura
+        registrarNovoCorteSessaoTTS(Date.now())
+      }
+      if (alunosVR.value.length === 0) {
         alunoAlvoSelecionado.value = ''
+      } else if (!alunoAlvoSelecionado.value || !alunosVR.value.some(a => a.nome === alunoAlvoSelecionado.value)) {
+        alunoAlvoSelecionado.value = alunosVR.value[0].nome
       }
     }
   })
 
-  // 3. Escuta últimos 15 comandos
+  // 3. Escuta comandos recentes (buffer maior para manter histórico TTS por aluno na sessão)
   const qComandos = query(
     dbRef(database, `classroom_configs/${salaId.value}/comando_facilitador`),
-    limitToLast(15)
+    limitToLast(300)
   )
   unsubComandos = onValue(qComandos, (snap) => {
     if (sala.value) {
@@ -3442,6 +3622,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  gap: 10px;
   height: 100%;
   min-height: 0;
 }
@@ -3537,6 +3718,120 @@ onUnmounted(() => {
 .btn-reset-student-didas:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+/* PARTE CENTRAL: HISTÓRICO DE FALAS (TTS) DO ALUNO */
+.student-tts-history-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: rgba(248, 250, 252, 0.85);
+  border: 1.5px solid #e2e8f0;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.tts-history-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 11px;
+  background: rgba(255, 255, 255, 0.85);
+  border-bottom: 1px solid #e2e8f0;
+  flex-shrink: 0;
+}
+
+.tts-history-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tts-history-icon {
+  font-size: 0.82rem;
+}
+
+.tts-history-title {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #334155;
+  text-transform: uppercase;
+  letter-spacing: 0.35px;
+}
+
+.tts-history-count {
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #2563eb;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+
+.tts-history-messages {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  scrollbar-width: thin;
+}
+
+.tts-history-empty {
+  margin: auto;
+  text-align: center;
+  color: #94a3b8;
+  font-size: 0.76rem;
+  font-weight: 500;
+  line-height: 1.4;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.tts-history-empty-icon {
+  font-size: 1.3rem;
+  opacity: 0.5;
+}
+
+.tts-chat-bubble {
+  background: #ffffff;
+  border: 1px solid #dbeafe;
+  border-left: 3px solid #2563eb;
+  border-radius: 10px 10px 10px 4px;
+  padding: 8px 10px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tts-chat-text {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.38;
+  color: #0f172a;
+  font-weight: 500;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.tts-chat-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.tts-chat-time {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #64748b;
 }
 
 /* PARTE INFERIOR: TEXT-TO-SPEECH (TTS) */
@@ -4196,6 +4491,10 @@ onUnmounted(() => {
     padding-left: 0;
     padding-top: 14px;
     height: auto;
+  }
+  .student-tts-history-panel {
+    min-height: 180px;
+    max-height: 280px;
   }
 }
 

@@ -1,4 +1,4 @@
-import { initializeApp, getApps } from 'firebase/app'
+import { initializeApp, getApps, setLogLevel } from 'firebase/app'
 import {
   getAuth,
   createUserWithEmailAndPassword,
@@ -27,12 +27,19 @@ const getSecondaryAuth = async () => {
   return secondaryAuth
 }
 
+let activeAdminProbes = 0
+
 /**
  * Verifica autorização administrativa exclusivamente pelas Regras de Segurança do servidor Firebase.
  * Nunca mantém lista de e-mails hardcoded no frontend.
  */
 export const verificarPermissaoAdminServidor = async (authUser) => {
   if (!authUser?.uid || !authUser?.email) return false
+
+  activeAdminProbes += 1
+  if (activeAdminProbes === 1) {
+    setLogLevel('error')
+  }
 
   try {
     await set(dbRef(database, `_admin_access/${authUser.uid}`), {
@@ -48,6 +55,11 @@ export const verificarPermissaoAdminServidor = async (authUser) => {
       return true
     } catch {
       return false
+    }
+  } finally {
+    activeAdminProbes = Math.max(0, activeAdminProbes - 1)
+    if (activeAdminProbes === 0) {
+      setLogLevel('info')
     }
   }
 }
